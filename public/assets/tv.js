@@ -295,6 +295,9 @@ function openSeason() {
 
 // Reação vinda de um celular: sobe flutuando na TV.
 function floatReaction({ emoji, avatar, team }) {
+  // Em rajadas de toques, mantém no máximo 40 emojis voando para a TV não travar.
+  const flying = document.querySelectorAll('.reaction');
+  if (flying.length >= 40) flying[0].remove();
   const el = document.createElement('div');
   el.className = 'reaction';
   el.style.left = `${8 + Math.random() * 84}%`;

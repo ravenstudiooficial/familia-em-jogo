@@ -1,5 +1,4 @@
 import { BaseGame, pick } from './base.js';
-import { shuffle } from '../util.js';
 import { PROVAVEL } from '../data/party.js';
 
 // Todos votam em quem da família faria aquilo. Quem vota com a maioria pontua.
@@ -15,7 +14,7 @@ export class ProvavelGame extends BaseGame {
 
   constructor(args) {
     super(args);
-    this.prompts = shuffle(PROVAVEL, this.rnd).slice(0, this.options.rounds);
+    this.prompts = this.fresh(PROVAVEL, this.options.rounds);
     this.total = this.prompts.length;
   }
 

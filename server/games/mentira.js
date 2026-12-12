@@ -15,7 +15,7 @@ export class MentiraGame extends BaseGame {
 
   constructor(args) {
     super(args);
-    this.facts = shuffle(MENTIRA, this.rnd).slice(0, this.options.rounds).map(([q, a, fakes]) => ({ q, a, fakes }));
+    this.facts = this.fresh(MENTIRA, this.options.rounds).map(([q, a, fakes]) => ({ q, a, fakes }));
     this.total = this.facts.length;
   }
 

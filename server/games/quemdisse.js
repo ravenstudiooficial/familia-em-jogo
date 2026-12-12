@@ -17,7 +17,7 @@ export class QuemDisseGame extends BaseGame {
 
   constructor(args) {
     super(args);
-    this.prompts = shuffle(QUEM_DISSE, this.rnd).slice(0, this.options.rounds);
+    this.prompts = this.fresh(QUEM_DISSE, this.options.rounds);
     this.total = this.prompts.length;
   }
 

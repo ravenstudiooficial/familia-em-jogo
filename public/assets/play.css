@@ -151,3 +151,7 @@ body.go { background: #1fa55f; }
 .clues-phone li { display: flex; justify-content: space-between; gap: 0.8rem; background: var(--ink-2); border-radius: 10px; padding: 0.5rem 0.8rem; }
 .clues-phone span { color: var(--muted); font-weight: 700; }
 .clues-phone b { overflow-wrap: anywhere; text-align: right; }
+
+/* Toques rápidos (reações, botões) não dão zoom duplo no celular. */
+html, body, button, a, input, label { touch-action: manipulation; }
+.react-bar button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }

@@ -9,7 +9,8 @@ export const TEAMS = [
   { name: 'Time Mar', color: 'C', emoji: '🌊' },
 ];
 export const REACTIONS = ['😂', '😱', '👏', '🔥', '😍', '🤡', '😭', '🤯'];
-const REACT_GAP_MS = 600;
+// Pode tocar várias vezes seguidas; o intervalo mínimo só evita inundar a TV.
+const REACT_GAP_MS = 120;
 
 export class Room {
   constructor(code, { emit, now = Date.now, schedule = defaultSchedule, rnd = randomInt, getPhotos = () => [] }) {
@@ -30,6 +31,8 @@ export class Room {
     this.season = new Map(); // campeonato da noite: playerId -> { score, wins }
     this.seasonGames = 0;
     this.lastReact = new Map();
+    // Conteúdo que já saiu nesta sala: evita repetir pergunta entre partidas da mesma noite.
+    this.seen = new Set();
     this.touch();
   }
 
@@ -180,6 +183,7 @@ export class Room {
       now: this.now,
       schedule: this.schedule,
       rnd: this.rnd,
+      seen: this.seen,
     });
     this.gameId = gameId;
     this.game.start();

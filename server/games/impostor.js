@@ -20,7 +20,7 @@ export class ImpostorGame extends BaseGame {
   constructor(args) {
     super(args);
     const pool = IMPOSTOR.flatMap((c) => c.words.map((word) => ({ cat: c.cat, emoji: c.emoji, word })));
-    this.secrets = shuffle(pool, this.rnd).slice(0, this.options.rounds);
+    this.secrets = this.fresh(pool, this.options.rounds);
     this.total = this.secrets.length;
     this.lastImpostor = null;
   }

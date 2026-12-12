@@ -189,7 +189,7 @@ function addReactions() {
   bar.innerHTML = list.map((e) => `<button data-react="${esc(e)}" aria-label="Reagir ${esc(e)}">${esc(e)}</button>`).join('');
   bar.onclick = (ev) => {
     const b = ev.target.closest('[data-react]');
-    if (!b || Date.now() - lastReactAt < 600) return;
+    if (!b || Date.now() - lastReactAt < 120) return;
     lastReactAt = Date.now();
     socket.emit('player:react', { emoji: b.dataset.react });
     vibrate(15);

@@ -277,3 +277,23 @@ test('Impostor: empate na votação deixa o impostor escapar com +1000', () => {
   assert.equal(game.score(imp).score, 1000);
   assert.equal(game.score(b).score, 500);
 });
+
+import { freshPick } from '../server/util.js';
+
+test('sala não repete conteúdo entre partidas e recomeça quando o banco acaba', () => {
+  const seen = new Set();
+  const bank = ['a', 'b', 'c', 'd', 'e'];
+  const first = freshPick(bank, 3, { seen });
+  const second = freshPick(bank, 2, { seen });
+  assert.equal(new Set([...first, ...second]).size, 5, 'as 5 saem antes de repetir');
+  const third = freshPick(bank, 3, { seen });
+  assert.equal(new Set(third).size, 3);
+  const room = new Room('NREP', { emit: () => {} });
+  room.join({ name: 'Ana', socketId: 's1' });
+  room.startGame('chute', { rounds: 8 });
+  const a = room.game.questions.map((q) => q.q);
+  room.startGame('chute', { rounds: 8 });
+  const b = room.game.questions.map((q) => q.q);
+  assert.equal(a.filter((q) => b.includes(q)).length, 0);
+  room.destroy();
+});

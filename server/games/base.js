@@ -1,4 +1,4 @@
-import { randomInt, defaultSchedule } from '../util.js';
+import { randomInt, defaultSchedule, freshPick } from '../util.js';
 
 export const BASE_TIMING = { intro: 4000, reveal: 7000, scoreboard: 5000, grace: 400 };
 
@@ -32,7 +32,8 @@ export function cleanText(value, max = 40) {
  * e chamam this.reveal() quando a rodada termina.
  */
 export class BaseGame {
-  constructor({ getPlayers, options, onChange, emitHost, now = Date.now, schedule = defaultSchedule, rnd = randomInt, timing }) {
+  constructor({ getPlayers, options, onChange, emitHost, now = Date.now, schedule = defaultSchedule, rnd = randomInt, timing, seen = null }) {
+    this.seen = seen;
     this.getPlayers = getPlayers;
     this.onChange = onChange || (() => {});
     this.emitHost = emitHost || (() => {});
@@ -51,6 +52,9 @@ export class BaseGame {
   }
 
   static normalizeOptions(raw) { return raw; }
+
+  // Conteúdo sem repetir o que já saiu na sala nesta noite.
+  fresh(list, count) { return freshPick(list, count, { rnd: this.rnd, seen: this.seen }); }
 
   get meta() { return this.constructor.meta; }
 

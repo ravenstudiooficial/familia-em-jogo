@@ -1,4 +1,4 @@
-import { shuffle, shuffleDifferent, randomInt, defaultSchedule } from '../util.js';
+import { shuffle, shuffleDifferent, randomInt, defaultSchedule, freshPick } from '../util.js';
 import { QUESTIONS, THEMES } from '../data/questions.js';
 
 export const LETTERS = ['A', 'B', 'C', 'D'];
@@ -21,13 +21,13 @@ export function calcPoints(elapsedMs, limitMs, streak) {
   return base + bonus;
 }
 
-export function pickQuestions(theme, count, rnd = randomInt, pool = QUESTIONS) {
+export function pickQuestions(theme, count, rnd = randomInt, pool = QUESTIONS, seen = null) {
   const filtered = theme === 'misturado' ? pool : pool.filter((q) => q.theme === theme);
-  return shuffle(filtered, rnd).slice(0, Math.min(count, filtered.length));
+  return freshPick(filtered, Math.min(count, filtered.length), { rnd, seen });
 }
 
 export class QuizGame {
-  constructor({ getPlayers, options, onChange, now = Date.now, schedule = defaultSchedule, rnd = randomInt, timing, pool }) {
+  constructor({ getPlayers, options, onChange, now = Date.now, schedule = defaultSchedule, rnd = randomInt, timing, pool, seen = null }) {
     this.getPlayers = getPlayers;
     this.onChange = onChange || (() => {});
     this.now = now;
@@ -35,7 +35,7 @@ export class QuizGame {
     this.rnd = rnd;
     this.timing = { ...TIMING, ...timing };
     this.options = normalizeOptions(options);
-    this.questions = pickQuestions(this.options.theme, this.options.rounds, rnd, pool);
+    this.questions = pickQuestions(this.options.theme, this.options.rounds, rnd, pool, seen);
     this.scores = new Map();
     this.orders = new Map();
     this.prevRanks = new Map();

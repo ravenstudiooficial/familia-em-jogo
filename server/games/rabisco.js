@@ -22,8 +22,8 @@ export class RabiscoGame extends BaseGame {
   constructor(args) {
     super(args);
     this.drawOrder = this.getPlayers().filter((p) => p.connected).map((p) => p.id);
-    this.words = shuffle(RABISCO, this.rnd);
     this.total = this.drawOrder.length * this.options.laps;
+    this.words = this.fresh(RABISCO, this.total);
   }
 
   startRound(i) {

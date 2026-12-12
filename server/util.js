@@ -13,6 +13,22 @@ export function shuffle(list, rnd = randomInt) {
 
 // Embaralha garantindo ordem diferente da anterior e da ordem "natural",
 // para ninguém conseguir decorar onde fica cada letra no celular.
+const itemKey = (x) => (Array.isArray(x) ? x[0] : typeof x === 'string' ? x : x.q ?? x.word ?? JSON.stringify(x));
+
+// Sorteia `count` itens que ainda não saíram nesta sala (a noite toda, entre partidas).
+// Quando o banco acaba, recomeça: libera os itens daquele banco e completa com eles.
+export function freshPick(list, count, { rnd = randomInt, seen = null } = {}) {
+  if (!seen) return shuffle(list, rnd).slice(0, count);
+  let picked = shuffle(list.filter((x) => !seen.has(itemKey(x))), rnd).slice(0, count);
+  if (picked.length < count) {
+    for (const x of list) seen.delete(itemKey(x));
+    const taken = new Set(picked.map(itemKey));
+    picked = picked.concat(shuffle(list.filter((x) => !taken.has(itemKey(x))), rnd).slice(0, count - picked.length));
+  }
+  for (const x of picked) seen.add(itemKey(x));
+  return picked;
+}
+
 export function shuffleDifferent(list, previous, rnd = randomInt) {
   if (list.length < 3) return shuffle(list, rnd);
   const natural = list.join();

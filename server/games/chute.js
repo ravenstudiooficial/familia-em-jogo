@@ -1,5 +1,4 @@
 import { BaseGame, pick, placePoints } from './base.js';
-import { shuffle } from '../util.js';
 import { CHUTE } from '../data/party.js';
 
 export function parseGuess(value) {
@@ -20,7 +19,7 @@ export class ChuteGame extends BaseGame {
 
   constructor(args) {
     super(args);
-    this.questions = shuffle(CHUTE, this.rnd).slice(0, this.options.rounds).map(([q, a, unit]) => ({ q, a, unit }));
+    this.questions = this.fresh(CHUTE, this.options.rounds).map(([q, a, unit]) => ({ q, a, unit }));
     this.total = this.questions.length;
   }
 
