@@ -335,7 +335,7 @@ const rabisco = {
 // ---------- Reflexo ----------
 const reflexo = {
   subkey: (g) => (g.early ? 'early' : g.tapped ? 'tapped' : ''),
-  bodyClass: (g) => ({ wait: 'wait', go: 'go' }[g.phase] || ''),
+  bodyClass: (g) => (g.phase === 'wait' ? `wait c-${g.color || 'red'}` : g.phase === 'go' ? 'go' : ''),
   phases: {
     wait(g, api) { reflexoPad(g, api, false); },
     go(g, api) { reflexoPad(g, api, true); },
@@ -359,7 +359,7 @@ function reflexoPad(g, api, go) {
     api.app.innerHTML = waitScreen('Tocou! ⚡', 'Veja o resultado na TV', `<div class="rank-big">${fmt(g.ms)}<small> ms</small></div>`);
     return;
   }
-  api.app.innerHTML = `<button class="tap-pad" id="tapPad">${go ? 'TOQUE!' : 'ESPERE…'}<small>${go ? '' : 'toque só quando ficar verde'}</small></button>`;
+  api.app.innerHTML = `<button class="tap-pad" id="tapPad">${go ? 'TOQUE!' : 'ESPERE…'}<small>${go ? '' : 'só vale no VERDE 🟢 — as outras cores são pegadinha!'}</small></button>`;
   api.app.querySelector('#tapPad').onpointerdown = (e) => {
     e.preventDefault();
     vibrate(go ? 40 : 300);

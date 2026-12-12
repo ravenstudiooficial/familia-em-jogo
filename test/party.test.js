@@ -297,3 +297,24 @@ test('sala não repete conteúdo entre partidas e recomeça quando o banco acaba
   assert.equal(a.filter((q) => b.includes(q)).length, 0);
   room.destroy();
 });
+
+test('Reflexo: cores pegadinha antes do verde também queimam a largada', () => {
+  const list = players('Ana', 'Beto');
+  const clock = fakeClock();
+  let n = 0;
+  const rnd = (max) => (n++ === 0 ? 3 % max : n % max); // 1º sorteio: ritmo pisca-pisca; depois varia
+  const game = new ReflexoGame({ getPlayers: () => list, options: { rounds: 5 }, now: clock.now, schedule: clock.schedule, rnd });
+  game.start();
+  clock.runNext();
+  assert.equal(game.hostView().color, 'red');
+  clock.runNext();
+  assert.notEqual(game.hostView().color, 'red');
+  assert.notEqual(game.hostView().color, 'green');
+  assert.equal(game.phase, 'wait');
+  assert.deepEqual(game.handle('p0', 'tap'), { early: true });
+  while (game.phase === 'wait') clock.runNext();
+  assert.equal(game.hostView().color, 'green');
+  game.handle('p1', 'tap');
+  assert.equal(game.phase, 'reveal');
+  assert.equal(game.score('p0').score, 0);
+});

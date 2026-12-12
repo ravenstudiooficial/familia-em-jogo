@@ -155,3 +155,12 @@ body.go { background: #1fa55f; }
 /* Toques rápidos (reações, botões) não dão zoom duplo no celular. */
 html, body, button, a, input, label { touch-action: manipulation; }
 .react-bar button { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+
+/* Reflexo: cores pegadinha antes do verde */
+body.wait.c-yellow { background: #e0b020; color: #1b1530; }
+body.wait.c-blue { background: #2463c9; }
+body.wait.c-purple { background: #7b3fc4; }
+body.wait.c-orange { background: #e2711d; }
+body.wait.c-pink { background: #d6408f; }
+body.wait.c-white { background: #f3f0ff; color: #1b1530; }
+body.wait.c-yellow .tap-pad, body.wait.c-white .tap-pad { color: #1b1530; }

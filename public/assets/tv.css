@@ -325,3 +325,12 @@ body { overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
 .clue.now { border-color: var(--B); }
 .clue.now .ct { font-size: 1.2rem; color: var(--B); }
 .clue.imp { border-color: var(--A); background: var(--ink-3); }
+
+/* Reflexo: cores pegadinha antes do verde */
+.light.c-yellow { background: #e0b020; color: #1b1530; }
+.light.c-blue { background: #2463c9; }
+.light.c-purple { background: #7b3fc4; }
+.light.c-orange { background: #e2711d; }
+.light.c-pink { background: #d6408f; }
+.light.c-white { background: #f3f0ff; color: #1b1530; }
+.light-pace, .light-hint { font-size: 1.6rem; font-weight: 800; opacity: 0.9; }

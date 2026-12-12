@@ -244,9 +244,11 @@ function reflexoReveal(g, ctx) {
     </section>`;
 }
 
-const reflexoLight = (go) => `
-  <section class="light ${go ? 'go' : 'wait'}">
+const reflexoLight = (go, g) => `
+  <section class="light ${go ? 'go' : `wait c-${esc(g.color || 'red')}`}">
+    ${go ? '' : `<p class="light-pace">${esc(roundOf(g))} · ritmo ${esc(g.pace || '')}</p>`}
     <div class="light-text">${go ? 'TOQUE!' : 'ESPERE…'}</div>
+    ${go ? '' : '<p class="light-hint">Só vale no <b>VERDE</b> 🟢</p>'}
     <div class="answered light-progress" id="progress"></div>
   </section>`;
 
@@ -424,9 +426,13 @@ export const TV_GAMES = {
     update: (g, ctx) => rabiscoUpdate(g, ctx),
   },
   reflexo: {
-    phases: { wait: () => reflexoLight(false), go: () => reflexoLight(true), reveal: reflexoReveal },
+    phases: { wait: (g) => reflexoLight(false, g), go: (g) => reflexoLight(true, g), reveal: reflexoReveal },
     update: (g, ctx) => {
-      if (g.phase === 'wait') progress(ctx, null, '🔥 Queimaram', g.earlyIds);
+      if (g.phase === 'wait') {
+        const light = document.querySelector('.light');
+        if (light) light.className = `light wait c-${g.color || 'red'}`;
+        progress(ctx, null, '🔥 Queimaram', g.earlyIds);
+      }
       if (g.phase === 'go') progress(ctx, g.tappedIds, 'Tocaram', g.earlyIds);
     },
   },
