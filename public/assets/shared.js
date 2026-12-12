@@ -46,4 +46,5 @@ export const sounds = {
   final: () => [392, 523, 659, 784, 659, 1047].forEach((f, i) => tone(f, i * 0.13, 0.35, 'triangle', 0.14)),
   good: () => { tone(784, 0, 0.12, 'triangle'); tone(1175, 0.1, 0.25, 'triangle'); },
   bad: () => tone(196, 0, 0.35, 'sawtooth', 0.06),
+  boing: () => { tone(220, 0, 0.12, 'square', 0.06); tone(330, 0.1, 0.12, 'square', 0.06); tone(165, 0.22, 0.3, 'triangle', 0.12); },
 };

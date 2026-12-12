@@ -1,23 +1,59 @@
 import { QuizGame } from './quiz.js';
+import { ProvavelGame } from './provavel.js';
+import { ChuteGame } from './chute.js';
+import { MentiraGame } from './mentira.js';
+import { RabiscoGame } from './rabisco.js';
+import { ReflexoGame } from './reflexo.js';
 import { THEMES } from '../data/questions.js';
 
-// Catálogo exibido na TV. Os "soon" já aparecem como próximos jogos da plataforma.
+const seg = (key, label, values, suffix = '', def) => ({
+  key, label, type: 'seg', default: def,
+  choices: values.map((v) => ({ value: v, label: `${v}${suffix}` })),
+});
+
+// Catálogo exibido na TV: cada opção vira um seletor no lobby.
 export const CATALOG = [
   {
-    id: 'quiz',
-    name: 'Quiz Relâmpago',
-    emoji: '⚡',
+    id: 'quiz', name: 'Quiz Relâmpago', emoji: '⚡', color: 'B', minPlayers: 1,
     tagline: 'Pergunta na TV, resposta no celular. Quem acerta mais rápido leva mais pontos.',
-    status: 'ready',
-    themes: Object.entries(THEMES).map(([id, t]) => ({ id, ...t })),
-    rounds: [5, 10, 15],
-    seconds: [15, 20, 30],
+    options: [
+      { key: 'theme', label: 'Tema', type: 'chips', default: 'misturado', choices: Object.entries(THEMES).map(([value, t]) => ({ value, label: `${t.emoji} ${t.label}` })) },
+      seg('rounds', 'Perguntas', [5, 10, 15], '', 10),
+      seg('seconds', 'Tempo', [15, 20, 30], 's', 20),
+    ],
   },
-  { id: 'provavel', name: 'Quem é Mais Provável?', emoji: '👉', tagline: 'Todo mundo vota em quem da família faria aquilo.', status: 'soon' },
-  { id: 'mentira', name: 'Mentira Convincente', emoji: '🤥', tagline: 'Invente uma resposta falsa e engane os outros.', status: 'soon' },
-  { id: 'rabisco', name: 'Rabisco Maluco', emoji: '✏️', tagline: 'Desenhe no celular, a família adivinha na TV.', status: 'soon' },
-  { id: 'chute', name: 'Chute Certo', emoji: '🎯', tagline: 'Quem chegar mais perto do número vence.', status: 'soon' },
-  { id: 'reflexo', name: 'Reflexo', emoji: '🟢', tagline: 'Toque assim que a TV ficar verde. Sem roubar!', status: 'soon' },
+  {
+    id: 'provavel', name: 'Quem é Mais Provável?', emoji: '👉', color: 'A', minPlayers: 2,
+    tagline: 'Todo mundo vota em quem da família faria aquilo. Votou com a maioria, pontuou.',
+    options: [seg('rounds', 'Rodadas', [5, 8, 12], '', 8), seg('seconds', 'Tempo', [15, 20, 30], 's', 20)],
+  },
+  {
+    id: 'mentira', name: 'Mentira Convincente', emoji: '🤥', color: 'D', minPlayers: 2,
+    tagline: 'Invente uma resposta falsa e engane a família. Depois ache a verdadeira.',
+    options: [seg('rounds', 'Rodadas', [3, 5, 7], '', 5), seg('writeSeconds', 'Tempo p/ inventar', [45, 60, 90], 's', 60)],
+  },
+  {
+    id: 'chute', name: 'Chute Certo', emoji: '🎯', color: 'C', minPlayers: 1,
+    tagline: 'Perguntas de número. Não precisa saber: quem chegar mais perto vence.',
+    options: [seg('rounds', 'Perguntas', [5, 8, 12], '', 8), seg('seconds', 'Tempo', [20, 30, 45], 's', 30)],
+  },
+  {
+    id: 'rabisco', name: 'Rabisco Maluco', emoji: '✏️', color: 'A', minPlayers: 2,
+    tagline: 'Um desenha no celular, a TV mostra ao vivo e a família adivinha.',
+    options: [seg('laps', 'Desenhos por pessoa', [1, 2], '', 1), seg('seconds', 'Tempo', [60, 80, 100], 's', 80)],
+  },
+  {
+    id: 'reflexo', name: 'Reflexo', emoji: '🟢', color: 'C', minPlayers: 1,
+    tagline: 'Toque assim que a tela ficar verde. Tocou antes? Queimou!',
+    options: [seg('rounds', 'Rodadas', [5, 8, 10], '', 5)],
+  },
 ];
 
-export const GAME_FACTORIES = { quiz: QuizGame };
+export const GAME_FACTORIES = {
+  quiz: QuizGame,
+  provavel: ProvavelGame,
+  mentira: MentiraGame,
+  chute: ChuteGame,
+  rabisco: RabiscoGame,
+  reflexo: ReflexoGame,
+};

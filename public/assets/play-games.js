@@ -1,0 +1,371 @@
+// Telas de cada jogo no celular. Cada fase monta a tela em `api.app` e liga os toques.
+import { esc, fmt, sounds } from './shared.js';
+
+const vibrate = (p) => navigator.vibrate?.(p);
+const head = (g, label = 'Rodada') => `
+  <div class="qhead"><span>${label} ${g.index + 1}/${g.total}</span><span class="secs" data-secs></span></div>
+  <div class="timebar"><i data-bar></i></div>`;
+const waitScreen = (title, sub, extra = '') => `<div class="center"><h1>${title}</h1>${extra}<p>${sub}</p></div>`;
+
+function resultScreen(api, g, { good, emoji, title, lines = [] }) {
+  if (good) { sounds.good(); vibrate([40, 60, 40]); } else { sounds.bad(); vibrate(200); }
+  api.app.innerHTML = `
+    <div class="center">
+      <div class="verdict pop">${emoji}</div>
+      <h1>${title}</h1>
+      ${g.gain ? `<div class="gain rise">+${fmt(g.gain)}</div>` : ''}
+      ${lines.join('')}
+      <p class="score-line">${fmt(g.score)} pontos · ${g.rank}º lugar</p>
+    </div>
+    ${api.vipButtons([['vip:next', 'Próxima ⏭']])}`;
+  api.bindVip();
+}
+
+// Formulário de texto/número que mostra o erro vindo do servidor sem perder o que foi digitado.
+function textForm(api, { id, type, placeholder, inputmode = 'text', max = 40, button, send }) {
+  const form = api.app.querySelector(`#${id}`);
+  const input = form.querySelector('input');
+  const err = form.querySelector('.err');
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    const value = input.value.trim();
+    if (!value) return;
+    form.querySelector('button').disabled = true;
+    const res = await send(value);
+    form.querySelector('button').disabled = false;
+    if (res?.error) {
+      err.textContent = res.error;
+      vibrate(120);
+    }
+  };
+  input.focus({ preventScroll: true });
+  return { input, err, type, placeholder, inputmode, max, button };
+}
+const formHtml = (id, { placeholder, inputmode = 'text', max = 40, button = 'Enviar' }) => `
+  <form class="answer-form" id="${id}" autocomplete="off">
+    <input class="big-input" maxlength="${max}" inputmode="${inputmode}" enterkeyhint="send" placeholder="${esc(placeholder)}" aria-label="${esc(placeholder)}">
+    <button class="btn btn-go big" type="submit">${button}</button>
+    <p class="err" role="alert"></p>
+  </form>`;
+
+// ---------- Quiz Relâmpago ----------
+let quizPending = null;
+const quiz = {
+  subkey: (g) => (g.phase === 'question' && (g.myAnswer || quizPending?.index === g.index) ? 'sent' : ''),
+  phases: {
+    question(g, api) {
+      const sent = g.myAnswer || (quizPending?.index === g.index ? quizPending.letter : null);
+      if (sent) {
+        const opt = g.options.find((o) => o.letter === sent);
+        api.app.innerHTML = `${head(g, 'Pergunta')}
+          <div class="center"><h1>Resposta enviada ✓</h1>
+            <div class="sent-tile ans ans-${sent}"><span class="key">${sent}</span><span>${esc(opt?.text)}</span></div>
+            <p>Agora espera a galera… 👀</p></div>`;
+        return;
+      }
+      api.app.innerHTML = `${head(g, 'Pergunta')}
+        <p class="qtext">${esc(g.question)}</p>
+        <div class="answers">
+          ${g.options.map((o, i) => `
+            <button class="answer ans ans-${o.letter} rise" style="animation-delay:${i * 0.05}s" data-letter="${o.letter}" aria-label="Letra ${o.letter}: ${esc(o.text)}">
+              <span class="key"><span class="shape"></span>${o.letter}</span>
+              <span class="txt">${esc(o.text)}</span>
+            </button>`).join('')}
+        </div>`;
+      api.app.querySelectorAll('[data-letter]').forEach((b) => {
+        b.onclick = () => {
+          if (quizPending?.index === g.index) return;
+          quizPending = { index: g.index, letter: b.dataset.letter };
+          vibrate(30);
+          api.send('answer', { letter: b.dataset.letter });
+          api.rerender();
+        };
+      });
+    },
+    reveal(g, api) {
+      resultScreen(api, g, {
+        good: g.correct,
+        emoji: g.correct ? '🎉' : g.myAnswer ? '😬' : '⏰',
+        title: g.correct ? 'Acertou!' : g.myAnswer ? 'Não foi dessa vez' : 'O tempo acabou',
+        lines: [
+          g.fastest ? '<p class="pill">⚡ Você foi o mais rápido!</p>' : '',
+          g.streak >= 2 ? `<p class="pill">🔥 ${g.streak} seguidas</p>` : '',
+          g.correct ? '' : `<p class="right-answer">Certa: ${esc(g.correctLetter)} · ${esc(g.correctText)}</p>`,
+        ],
+      });
+    },
+  },
+};
+
+// ---------- Quem é Mais Provável? ----------
+const provavel = {
+  subkey: (g) => (g.myVote ? 'voted' : ''),
+  phases: {
+    vote(g, api) {
+      if (g.myVote) {
+        const p = g.choices.find((c) => c.id === g.myVote);
+        api.app.innerHTML = `${head(g)}${waitScreen('Voto enviado ✓', 'Espera a família votar… 🤫', `<div class="me-avatar small">${esc(p?.avatar)}</div><p class="lead">${esc(p?.name)}</p>`)}`;
+        return;
+      }
+      api.app.innerHTML = `${head(g)}
+        <p class="qtext">Quem é mais provável de <span class="hl">${esc(g.prompt)}</span>?</p>
+        <div class="people">
+          ${g.choices.map((c) => `<button class="person" data-target="${esc(c.id)}"><span class="avatar">${esc(c.avatar)}</span><span>${esc(c.name)}</span></button>`).join('')}
+        </div>`;
+      api.app.querySelectorAll('[data-target]').forEach((b) => {
+        b.onclick = () => { vibrate(30); api.send('vote', { target: b.dataset.target }); };
+      });
+    },
+    reveal(g, api) {
+      const names = (g.top || []).map((p) => `${esc(p.avatar)} ${esc(p.name)}`).join(' e ');
+      resultScreen(api, g, {
+        good: g.matched,
+        emoji: g.matched ? '🤝' : '🙃',
+        title: g.matched ? 'Votou com a maioria!' : 'A família discordou de você',
+        lines: [
+          names ? `<p class="right-answer">A família escolheu: ${names}</p>` : '',
+          g.votesOnMe ? `<p class="pill">Você recebeu ${g.votesOnMe} ${g.votesOnMe === 1 ? 'voto' : 'votos'} 😅</p>` : '',
+        ],
+      });
+    },
+  },
+};
+
+// ---------- Chute Certo ----------
+const num = (v, unit) => (unit ? fmt(v) : String(v));
+const chute = {
+  subkey: (g) => (g.myGuess != null ? 'sent' : ''),
+  phases: {
+    guess(g, api) {
+      const unit = g.unit ? ` ${esc(g.unit)}` : '';
+      if (g.myGuess != null) {
+        api.app.innerHTML = `${head(g, 'Pergunta')}${waitScreen('Chute enviado ✓', 'Espera os outros chutarem…', `<div class="rank-big">${num(g.myGuess, g.unit)}</div><p class="lead">${unit}</p>`)}`;
+        return;
+      }
+      api.app.innerHTML = `${head(g, 'Pergunta')}
+        <p class="qtext">${esc(g.question)}</p>
+        ${g.unit ? `<p class="unit">Responda em <b>${esc(g.unit)}</b></p>` : ''}
+        ${formHtml('guessForm', { placeholder: 'Seu chute', inputmode: 'decimal', max: 15, button: 'Chutar 🎯' })}`;
+      textForm(api, { id: 'guessForm', send: (value) => api.send('guess', { value }) });
+    },
+    reveal(g, api) {
+      const unit = g.unit ? ` ${esc(g.unit)}` : '';
+      resultScreen(api, g, {
+        good: g.place && g.place <= 3,
+        emoji: g.exact ? '🎯' : g.place === 1 ? '🥇' : g.place ? '📏' : '⏰',
+        title: g.exact ? 'EM CHEIO!' : g.place ? `Você ficou em ${g.place}º` : 'Você não chutou',
+        lines: [
+          `<p class="right-answer">Resposta: ${num(g.answer, g.unit)}${unit}</p>`,
+          g.myGuess != null ? `<p class="pill">Seu chute: ${num(g.myGuess, g.unit)}${unit}</p>` : '',
+        ],
+      });
+    },
+  },
+};
+
+// ---------- Mentira Convincente ----------
+const blank = (q) => esc(q).replace('___', '<span class="blank">______</span>');
+const mentira = {
+  subkey: (g) => (g.phase === 'write' && g.myLie ? 'sent' : g.phase === 'vote' && g.myPick ? 'sent' : ''),
+  phases: {
+    write(g, api) {
+      if (g.myLie) {
+        api.app.innerHTML = `${head(g)}${waitScreen('Mentira guardada 🤫', 'Espera os outros inventarem…', `<p class="right-answer">${esc(g.myLie)}</p>`)}`;
+        return;
+      }
+      api.app.innerHTML = `${head(g)}
+        <p class="qtext">${blank(g.question)}</p>
+        <p class="unit">Invente uma resposta <b>falsa</b> que pareça verdade:</p>
+        ${formHtml('lieForm', { placeholder: 'Sua mentira', button: 'Enviar mentira 🤥' })}`;
+      textForm(api, { id: 'lieForm', send: (text) => api.send('lie', { text }) });
+    },
+    vote(g, api) {
+      if (g.myPick) {
+        api.app.innerHTML = `${head(g)}${waitScreen('Escolhido ✓', 'Será que você caiu numa mentira? 👀')}`;
+        return;
+      }
+      api.app.innerHTML = `${head(g)}
+        <p class="qtext">${blank(g.question)}</p>
+        <p class="unit">Qual é a <b>verdade</b>? (a sua mentira não aparece aqui)</p>
+        <div class="answers">
+          ${g.choices.map((c, i) => `<button class="answer plain rise" style="animation-delay:${i * 0.05}s" data-key="${esc(c.key)}"><span class="txt">${esc(c.text)}</span></button>`).join('')}
+        </div>`;
+      api.app.querySelectorAll('[data-key]').forEach((b) => {
+        b.onclick = () => { vibrate(30); api.send('pick', { key: b.dataset.key }); };
+      });
+    },
+    reveal(g, api) {
+      resultScreen(api, g, {
+        good: g.foundTruth || g.fooled > 0,
+        emoji: g.foundTruth ? '🕵️' : g.fooled ? '😈' : '🤡',
+        title: g.foundTruth ? 'Achou a verdade!' : 'Caiu numa mentira!',
+        lines: [
+          `<p class="right-answer">Verdade: ${esc(g.truth)}</p>`,
+          g.fooled ? `<p class="pill">Sua mentira enganou ${g.fooled} ${g.fooled === 1 ? 'pessoa' : 'pessoas'} 😈</p>` : '',
+        ],
+      });
+    },
+  },
+};
+
+// ---------- Rabisco Maluco ----------
+function drawPad(api, g) {
+  const canvas = api.app.querySelector('#pad');
+  const c = canvas.getContext('2d');
+  const W = { small: 7, big: 22 };
+  let color = g.colors[0];
+  let width = 'small';
+  let current = null;
+  let buffer = [];
+  let timer = null;
+  c.fillStyle = '#fff';
+  c.fillRect(0, 0, 1000, 1000);
+  const flush = () => {
+    if (current && buffer.length) api.send('stroke', { id: current, c: color, w: width, pts: buffer });
+    buffer = [];
+  };
+  const point = (e) => {
+    const r = canvas.getBoundingClientRect();
+    return [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))];
+  };
+  let last = null;
+  canvas.onpointerdown = (e) => {
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    current = Math.random().toString(36).slice(2, 12);
+    last = point(e);
+    buffer = [last];
+    c.fillStyle = color;
+    c.beginPath();
+    c.arc(last[0] * 1000, last[1] * 1000, W[width] / 2, 0, Math.PI * 2);
+    c.fill();
+    timer = setInterval(flush, 50);
+  };
+  canvas.onpointermove = (e) => {
+    if (!current) return;
+    const p = point(e);
+    c.strokeStyle = color;
+    c.lineWidth = W[width];
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(last[0] * 1000, last[1] * 1000);
+    c.lineTo(p[0] * 1000, p[1] * 1000);
+    c.stroke();
+    last = p;
+    buffer.push(p);
+  };
+  const end = () => {
+    if (!current) return;
+    clearInterval(timer);
+    flush();
+    current = null;
+  };
+  canvas.onpointerup = end;
+  canvas.onpointercancel = end;
+  api.app.querySelectorAll('[data-color]').forEach((b) => {
+    b.onclick = () => {
+      color = b.dataset.color;
+      api.app.querySelectorAll('[data-color]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    };
+  });
+  api.app.querySelector('#btnSize').onclick = (e) => {
+    width = width === 'small' ? 'big' : 'small';
+    e.currentTarget.textContent = width === 'small' ? '✏️ Fino' : '🖍️ Grosso';
+  };
+  api.app.querySelector('#btnClear').onclick = () => {
+    c.fillStyle = '#fff';
+    c.fillRect(0, 0, 1000, 1000);
+    api.send('clear', {});
+  };
+}
+
+const rabisco = {
+  subkey: (g) => (g.isDrawer ? 'drawer' : g.guessed ? 'guessed' : 'guesser'),
+  bodyClass: (g) => (g.phase === 'draw' && g.isDrawer ? 'drawing' : ''),
+  phases: {
+    draw(g, api) {
+      if (g.isDrawer) {
+        api.app.innerHTML = `${head(g, 'Desenho')}
+          <p class="draw-word">Desenhe: <b>${esc(g.word)}</b></p>
+          <canvas id="pad" width="1000" height="1000" aria-label="Área de desenho"></canvas>
+          <div class="tools-row">
+            ${g.colors.map((col, i) => `<button class="swatch" data-color="${col}" style="background:${col}" aria-label="Cor" aria-pressed="${i === 0}"></button>`).join('')}
+          </div>
+          <div class="vip-row"><button class="btn btn-ghost" id="btnSize">✏️ Fino</button><button class="btn btn-ghost" id="btnClear">🗑️ Limpar</button></div>
+          <p class="unit">Sem escrever letras, hein! 😉</p>`;
+        drawPad(api, g);
+        return;
+      }
+      if (g.guessed) {
+        api.app.innerHTML = `${head(g, 'Desenho')}${waitScreen('Acertou! 🎉', 'Agora torce pelos outros 😄', `<div class="gain">+${fmt(g.gain)}</div>`)}`;
+        sounds.good();
+        vibrate([40, 60, 40]);
+        return;
+      }
+      api.app.innerHTML = `${head(g, 'Desenho')}
+        <div class="center compact">
+          <p class="lead">${esc(g.drawerAvatar)} ${esc(g.drawerName)} está desenhando.<br>Olhe a TV! 📺</p>
+          <div class="hint-phone">${esc(g.hint).replace(/_/g, '＿')}</div>
+        </div>
+        ${formHtml('guessForm', { placeholder: 'O que é o desenho?', max: 30, button: 'Chutar 💡' })}`;
+      const form = textForm(api, {
+        id: 'guessForm',
+        send: async (text) => {
+          const res = await api.send('guess', { text });
+          if (res?.ok && !res.correct) {
+            form.err.textContent = `"${text}" não é… tenta de novo!`;
+            form.input.value = '';
+            vibrate(80);
+          }
+          return res;
+        },
+      });
+    },
+    reveal(g, api) {
+      resultScreen(api, g, {
+        good: g.isDrawer ? g.gain > 0 : g.guessed,
+        emoji: g.isDrawer ? '🎨' : g.guessed ? '🎉' : '🤔',
+        title: g.isDrawer ? (g.gain ? 'Mandou bem no desenho!' : 'Ninguém entendeu 😅') : g.guessed ? 'Acertou!' : 'Não deu dessa vez',
+        lines: [`<p class="right-answer">Era: ${esc(g.word)}</p>`],
+      });
+    },
+  },
+};
+
+// ---------- Reflexo ----------
+const reflexo = {
+  subkey: (g) => (g.early ? 'early' : g.tapped ? 'tapped' : ''),
+  bodyClass: (g) => ({ wait: 'wait', go: 'go' }[g.phase] || ''),
+  phases: {
+    wait(g, api) { reflexoPad(g, api, false); },
+    go(g, api) { reflexoPad(g, api, true); },
+    reveal(g, api) {
+      resultScreen(api, g, {
+        good: Boolean(g.place),
+        emoji: g.early ? '🔥' : g.place === 1 ? '⚡' : g.place ? '👍' : '😴',
+        title: g.early ? 'Queimou a largada!' : g.place ? `${g.place}º mais rápido` : 'Não tocou',
+        lines: [g.ms != null ? `<p class="pill">${fmt(g.ms)} ms</p>` : ''],
+      });
+    },
+  },
+};
+
+function reflexoPad(g, api, go) {
+  if (g.early) {
+    api.app.innerHTML = waitScreen('🔥 Queimou!', 'Você tocou antes de ficar verde. Espere a próxima rodada.');
+    return;
+  }
+  if (g.tapped) {
+    api.app.innerHTML = waitScreen('Tocou! ⚡', 'Veja o resultado na TV', `<div class="rank-big">${fmt(g.ms)}<small> ms</small></div>`);
+    return;
+  }
+  api.app.innerHTML = `<button class="tap-pad" id="tapPad">${go ? 'TOQUE!' : 'ESPERE…'}<small>${go ? '' : 'toque só quando ficar verde'}</small></button>`;
+  api.app.querySelector('#tapPad').onpointerdown = (e) => {
+    e.preventDefault();
+    vibrate(go ? 40 : 300);
+    api.send('tap', {});
+  };
+  if (go) vibrate(60);
+}
+
+export const PHONE_GAMES = { quiz, provavel, chute, mentira, rabisco, reflexo };

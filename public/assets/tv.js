@@ -1,10 +1,13 @@
 import { esc, fmt, makeClock, unlockAudio, sounds } from './shared.js';
+import { TV_GAMES, rabiscoLive } from './tv-games.js';
+import { loadMemes, memeFor, openMemeManager } from './memes.js';
 
 const socket = window.io();
 const clock = makeClock();
 const $ = (sel, root = document) => root.querySelector(sel);
 const screenEl = $('#screen');
 const STORAGE = 'fej:tv';
+const INPUT_PHASES = ['question', 'vote', 'guess', 'write', 'draw'];
 
 let catalog = { games: [] };
 let joinUrl = location.origin;
@@ -13,17 +16,34 @@ let mountedKey = '';
 let knownPlayers = new Set();
 let soundOn = localStorage.getItem('fej:sound') !== 'off';
 let lastTick = null;
-const selection = { gameId: 'quiz', options: { theme: 'misturado', rounds: 10, seconds: 20 } };
+const selection = { gameId: 'quiz', options: {} };
 
 const play = (name) => soundOn && sounds[name]?.();
 const prettyUrl = () => joinUrl.replace(/^https?:\/\//, '');
+const gameMeta = (id) => catalog.games.find((g) => g.id === id);
+const ctx = {
+  player: (id) => state?.players.find((p) => p.id === id),
+  players: () => state?.players || [],
+};
 
 function toast(msg) {
   const el = $('#toast');
   el.textContent = msg;
   el.classList.remove('hidden');
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => el.classList.add('hidden'), 3500);
+  toast.t = setTimeout(() => el.classList.add('hidden'), 4000);
+}
+
+// Opções do jogo selecionado, completadas com o padrão do catálogo.
+function optionsFor(gameId) {
+  const meta = gameMeta(gameId);
+  const saved = selection.options[gameId] || {};
+  const opts = {};
+  for (const o of meta?.options || []) {
+    const valid = o.choices.some((c) => String(c.value) === String(saved[o.key]));
+    opts[o.key] = valid ? saved[o.key] : o.default;
+  }
+  return opts;
 }
 
 // ---------- Conexão ----------
@@ -34,14 +54,15 @@ async function boot() {
     joinUrl = url.url;
   } catch { /* segue com o padrão */ }
   const saved = JSON.parse(localStorage.getItem(STORAGE) || 'null');
-  if (saved) Object.assign(selection.options, saved.options || {});
+  if (saved?.selection) Object.assign(selection, saved.selection);
+  if (!gameMeta(selection.gameId)) selection.gameId = 'quiz';
   renderWelcome();
   if (saved?.code) resume(saved);
 }
 
 function resume(saved) {
   socket.emit('host:resume', { code: saved.code, token: saved.token }, (res) => {
-    if (!res?.ok) localStorage.removeItem(STORAGE);
+    if (!res?.ok) localStorage.setItem(STORAGE, JSON.stringify({ selection }));
   });
 }
 
@@ -49,8 +70,14 @@ function createRoom() {
   unlockAudio();
   socket.emit('host:create', {}, (res) => {
     if (!res?.ok) return toast('Não consegui abrir a sala. Tente de novo.');
-    localStorage.setItem(STORAGE, JSON.stringify({ code: res.code, token: res.token, options: selection.options }));
+    localStorage.setItem(STORAGE, JSON.stringify({ code: res.code, token: res.token, selection }));
   });
+}
+
+function persist() {
+  const saved = JSON.parse(localStorage.getItem(STORAGE) || '{}');
+  localStorage.setItem(STORAGE, JSON.stringify({ ...saved, selection }));
+  socket.emit('host:options', { gameId: selection.gameId, options: optionsFor(selection.gameId) });
 }
 
 socket.on('connect', () => {
@@ -63,37 +90,39 @@ socket.on('host:replaced', () => {
   renderWelcome('Esta sala foi aberta em outra aba ou aparelho.');
 });
 socket.on('host:sound', (name) => play(name));
+socket.on('draw:stroke', (data) => rabiscoLive.stroke(data));
+socket.on('draw:clear', () => rabiscoLive.clear());
 socket.on('host:state', (next) => {
-  const prev = state;
   state = next;
   if (next.game) clock.sync(next.game.serverNow);
-  render(prev);
+  render();
 });
 
 // ---------- Render ----------
 function screenKey(s) {
   if (!s) return 'welcome';
   if (!s.game) return 'lobby';
-  return `game:${s.game.phase}:${s.game.index}`;
+  return `game:${s.game.id}:${s.game.phase}:${s.game.index}`;
 }
 
-function render(prev) {
+function render() {
   const key = screenKey(state);
-  const inGame = Boolean(state?.game);
-  $('#joinChip').classList.toggle('hidden', !inGame);
-  $('#btnSkip').classList.toggle('hidden', !inGame || state.game.phase === 'final');
-  $('#btnMenu').classList.toggle('hidden', !inGame);
+  const g = state?.game;
+  $('#joinChip').classList.toggle('hidden', !g);
+  $('#btnSkip').classList.toggle('hidden', !g || g.phase === 'final');
+  $('#btnMenu').classList.toggle('hidden', !g);
+  $('#btnMemes').classList.toggle('hidden', Boolean(g));
   if (state) {
     $('#chipUrl').textContent = prettyUrl();
     $('#chipCode').textContent = state.code;
   }
   if (key !== mountedKey) {
     mountedKey = key;
-    if (!inGame) mountLobby();
-    else mountGame(prev);
+    if (!g) mountLobby();
+    else mountGame(g);
   }
-  if (!inGame) updateLobby();
-  else updateGame();
+  if (!g) updateLobby();
+  else TV_GAMES[g.id]?.update?.(g, ctx);
 }
 
 function renderWelcome(notice) {
@@ -103,29 +132,35 @@ function renderWelcome(notice) {
       <div class="rise">
         <p class="eyebrow">${esc(notice || 'Noite de jogos')}</p>
         <h1>A TV mostra.<br><em>O celular joga.</em></h1>
-        <p class="lead">Cada um entra pelo próprio celular, coloca o nome e responde ali mesmo. Simples para qualquer idade.</p>
+        <p class="lead">Cada um entra pelo próprio celular, coloca o nome e joga ali mesmo. Simples para qualquer idade.</p>
         <button class="btn btn-go" id="btnCreate">Abrir sala ▶</button>
       </div>
       <div class="steps">
         <div class="step rise" style="--c: var(--A)"><b>1</b>Abra a sala e espelhe esta tela na TV</div>
         <div class="step rise" style="--c: var(--B); animation-delay: .1s"><b>2</b>Todo mundo lê o QR code ou digita o código</div>
-        <div class="step rise" style="--c: var(--C); animation-delay: .2s"><b>3</b>Escolham o jogo e quem for mais rápido ganha</div>
+        <div class="step rise" style="--c: var(--C); animation-delay: .2s"><b>3</b>Escolham um dos 6 jogos e divirtam-se</div>
       </div>
     </section>`;
   $('#btnCreate').onclick = createRoom;
-  $('#joinChip').classList.add('hidden');
-  $('#btnSkip').classList.add('hidden');
-  $('#btnMenu').classList.add('hidden');
+  ['#joinChip', '#btnSkip', '#btnMenu'].forEach((s) => $(s).classList.add('hidden'));
 }
 
 // ---------- Lobby ----------
 function mountLobby() {
-  const quiz = catalog.games.find((g) => g.id === 'quiz') || { name: 'Quiz Relâmpago', emoji: '⚡', tagline: '', themes: [], rounds: [5, 10, 15], seconds: [15, 20, 30] };
-  const soon = catalog.games.filter((g) => g.status === 'soon');
+  const meta = gameMeta(selection.gameId) || { id: 'quiz', name: 'Quiz Relâmpago', emoji: '⚡', tagline: '', options: [], color: 'B' };
+  const opts = optionsFor(meta.id);
   const codeTiles = [...state.code].map((c) => `<span>${esc(c)}</span>`).join('');
+  const optionGroup = (o) => `
+    <div class="opt-group"><p class="eyebrow">${esc(o.label)}</p>
+      <div class="${o.type === 'chips' ? 'chips' : 'seg'}">
+        ${o.choices.map((c) => `<button class="chip" data-key="${esc(o.key)}" data-value="${esc(c.value)}" aria-pressed="${String(opts[o.key]) === String(c.value)}">${esc(c.label)}</button>`).join('')}
+      </div>
+    </div>`;
+  const chipsOpts = meta.options.filter((o) => o.type === 'chips');
+  const segOpts = meta.options.filter((o) => o.type !== 'chips');
   screenEl.innerHTML = `
     <section class="lobby">
-      <aside class="join-card rise">
+      <aside class="join-card">
         <p class="eyebrow">Pegue o celular</p>
         <h2>Aponte a câmera<br>ou acesse</h2>
         <div class="url">${esc(prettyUrl())}</div>
@@ -136,79 +171,65 @@ function mountLobby() {
       <div class="lobby-main">
         <div class="row-head"><h2>Na sala</h2><span id="pcount"></span></div>
         <div class="players" id="players"></div>
-        <article class="hero rise">
+        <div class="row-head"><h2>Escolha o jogo</h2></div>
+        <div class="picker">
+          ${catalog.games.map((g) => `
+            <button class="pick ${g.id === meta.id ? 'on' : ''}" data-game="${esc(g.id)}" style="--g: var(--${esc(g.color)})">
+              <span class="pick-emoji">${esc(g.emoji)}</span><span class="pick-name">${esc(g.name)}</span>
+            </button>`).join('')}
+        </div>
+        <article class="hero" style="--g: var(--${esc(meta.color)})">
           <div class="hero-id">
-            <span class="hero-emoji">${esc(quiz.emoji)}</span>
-            <p class="eyebrow">Jogo escolhido</p>
-            <h2>${esc(quiz.name)}</h2>
-            <p class="tag">${esc(quiz.tagline)}</p>
+            <span class="hero-emoji">${esc(meta.emoji)}</span>
+            <h2>${esc(meta.name)}</h2>
+            <p class="tag">${esc(meta.tagline)}</p>
           </div>
           <div class="hero-body">
-            <div class="opt-group"><p class="eyebrow">Tema</p><div class="chips">
-              ${quiz.themes.map((t) => chip('theme', t.id, `${t.emoji} ${t.label}`)).join('')}
-            </div></div>
+            ${chipsOpts.map(optionGroup).join('')}
             <div class="opt-line">
-              <div class="opt-group"><p class="eyebrow">Perguntas</p><div class="seg">
-                ${quiz.rounds.map((n) => chip('rounds', n, n)).join('')}
-              </div></div>
-              <div class="opt-group"><p class="eyebrow">Tempo</p><div class="seg">
-                ${quiz.seconds.map((n) => chip('seconds', n, `${n}s`)).join('')}
-              </div></div>
+              ${segOpts.map(optionGroup).join('')}
               <div class="start-row"><p id="startHint"></p><button class="btn btn-go" id="btnStart">Começar ▶</button></div>
             </div>
           </div>
         </article>
-        <div class="soon">
-          <span class="eyebrow">Em breve</span>
-          ${soon.map((g) => `<button class="soon-pill" data-soon="${esc(g.id)}" title="${esc(g.tagline)}">${esc(g.emoji)} ${esc(g.name)}</button>`).join('')}
-        </div>
       </div>
     </section>`;
 
   screenEl.querySelectorAll('.chip').forEach((el) => {
     el.onclick = () => {
       const { key, value } = el.dataset;
-      selection.options[key] = key === 'theme' ? value : Number(value);
+      const opt = meta.options.find((o) => o.key === key);
+      const typed = typeof opt.default === 'number' ? Number(value) : value;
+      selection.options[meta.id] = { ...optionsFor(meta.id), [key]: typed };
       screenEl.querySelectorAll(`.chip[data-key="${key}"]`).forEach((c) => c.setAttribute('aria-pressed', String(c === el)));
-      saveOptions();
+      persist();
     };
   });
-  screenEl.querySelectorAll('[data-soon]').forEach((el) => {
+  screenEl.querySelectorAll('[data-game]').forEach((el) => {
     el.onclick = () => {
-      const g = catalog.games.find((x) => x.id === el.dataset.soon);
-      toast(`${g.emoji} ${g.name}: ${g.tagline} Chega em breve!`);
+      if (el.dataset.game === selection.gameId) return;
+      selection.gameId = el.dataset.game;
+      persist();
+      mountLobby();
+      updateLobby();
     };
   });
   $('#btnStart').onclick = startGame;
-  knownPlayers = new Set();
-  saveOptions();
-}
-
-function chip(key, value, label) {
-  const pressed = String(selection.options[key]) === String(value);
-  return `<button class="chip" data-key="${key}" data-value="${esc(value)}" aria-pressed="${pressed}">${esc(label)}</button>`;
-}
-
-function saveOptions() {
-  const saved = JSON.parse(localStorage.getItem(STORAGE) || '{}');
-  localStorage.setItem(STORAGE, JSON.stringify({ ...saved, options: selection.options }));
-  socket.emit('host:options', { gameId: selection.gameId, options: selection.options });
+  persist();
 }
 
 function updateLobby() {
   const list = state.players;
+  const meta = gameMeta(selection.gameId);
   $('#pcount').textContent = `${list.length}/${state.maxPlayers}`;
   const rings = ['var(--A)', 'var(--B)', 'var(--C)', 'var(--D)'];
-  const cards = list.map((p, i) => {
-    const isNew = !knownPlayers.has(p.id);
-    return `
-      <div class="seat ${p.connected ? '' : 'off'} ${isNew ? 'pop' : ''}" style="--ring:${rings[i % 4]}">
-        ${p.id === state.vipId ? '<span class="crown" title="Chefe da sala: pode começar pelo celular">👑</span>' : ''}
-        <button class="kick" data-kick="${esc(p.id)}" title="Remover ${esc(p.name)}">✕</button>
-        <span class="avatar">${esc(p.avatar)}</span>
-        <span class="pname">${esc(p.name)}</span>
-      </div>`;
-  });
+  const cards = list.map((p, i) => `
+    <div class="seat ${p.connected ? '' : 'off'} ${knownPlayers.has(p.id) ? '' : 'pop'}" style="--ring:${rings[i % 4]}">
+      ${p.id === state.vipId ? '<span class="crown" title="Chefe da sala: pode começar pelo celular">👑</span>' : ''}
+      <button class="kick" data-kick="${esc(p.id)}" title="Remover ${esc(p.name)}">✕</button>
+      <span class="avatar">${esc(p.avatar)}</span>
+      <span class="pname">${esc(p.name)}</span>
+    </div>`);
   if (list.length < state.maxPlayers) {
     cards.push(`<div class="seat empty"><span class="avatar">+</span><span class="pname">${list.length ? 'tem lugar' : 'esperando…'}</span></div>`);
   }
@@ -218,87 +239,51 @@ function updateLobby() {
   });
   knownPlayers = new Set(list.map((p) => p.id));
   const online = list.filter((p) => p.connected).length;
-  $('#btnStart').disabled = online === 0;
-  $('#startHint').textContent = online === 0
-    ? 'Esperando o primeiro jogador entrar…'
-    : `${online} ${online === 1 ? 'jogador pronto' : 'jogadores prontos'}. O 👑 também pode começar pelo celular.`;
+  const min = meta?.minPlayers ?? 1;
+  $('#btnStart').disabled = online < min;
+  $('#startHint').textContent = online < min
+    ? (online === 0 ? 'Esperando o primeiro jogador entrar…' : `Esse jogo precisa de ${min} jogadores.`)
+    : `${online} ${online === 1 ? 'pronto' : 'prontos'}. O 👑 também pode começar pelo celular.`;
 }
 
 function startGame() {
   unlockAudio();
-  socket.emit('host:start', { gameId: selection.gameId, options: selection.options }, (res) => {
+  socket.emit('host:start', { gameId: selection.gameId, options: optionsFor(selection.gameId) }, (res) => {
     if (res?.error) toast(res.error);
   });
 }
 
 // ---------- Jogo ----------
-const playerById = (id) => state.players.find((p) => p.id === id);
-
-function mountGame() {
-  const g = state.game;
-  const views = { intro: mountIntro, question: mountQuestion, reveal: mountQuestion, scoreboard: mountBoard, final: mountFinal };
-  views[g.phase]?.(g);
-  if (g.phase === 'question') play('question');
+function mountGame(g) {
+  const shared = { intro: mountIntro, scoreboard: mountBoard, final: mountFinal };
+  const custom = TV_GAMES[g.id]?.phases?.[g.phase];
+  if (shared[g.phase]) shared[g.phase](g);
+  else if (custom) screenEl.innerHTML = custom(g, ctx);
+  TV_GAMES[g.id]?.after?.(g, ctx);
+  lastTick = null;
+  if (INPUT_PHASES.includes(g.phase)) play('question');
   if (g.phase === 'reveal') play('reveal');
+  if (g.phase === 'go') play('good');
   if (g.phase === 'final') { play('final'); confetti(); }
+  memeFor(g, ctx.player);
 }
 
 function mountIntro(g) {
+  const isQuiz = g.id === 'quiz';
   screenEl.innerHTML = `
     <section class="intro">
-      <div class="big-emoji">${esc(g.themeEmoji)}</div>
-      <p class="eyebrow">Quiz Relâmpago</p>
-      <h1 class="rise">${esc(g.themeLabel)}</h1>
-      <p class="rise">${g.total} perguntas · ${g.seconds}s cada · olhem o celular!</p>
+      <div class="big-emoji">${esc(isQuiz ? g.themeEmoji : g.emoji)}</div>
+      <p class="eyebrow">${esc(isQuiz ? g.name : `${g.total} rodadas`)}</p>
+      <h1 class="rise">${esc(isQuiz ? g.themeLabel : g.name)}</h1>
+      <p class="rise intro-rules">${esc(g.rules)}</p>
+      <p class="rise">Olhem o celular! 📱</p>
     </section>`;
-}
-
-function mountQuestion(g) {
-  const reveal = g.phase === 'reveal';
-  screenEl.innerHTML = `
-    <section class="q ${reveal ? 'is-reveal' : ''}">
-      <div class="q-top">
-        <span class="q-count">Pergunta ${g.index + 1} de ${g.total}</span>
-        <span class="q-theme">${esc(g.questionTheme)}</span>
-        <span class="timer-num" data-timer-num>${reveal ? '' : g.seconds}</span>
-      </div>
-      <div class="timebar"><i data-timer-bar ${reveal ? 'style="transform:scaleX(0)"' : ''}></i></div>
-      <h1 class="q-text">${esc(g.question)}</h1>
-      <div class="opts">
-        ${g.options.map((o, i) => `
-          <div class="opt ans ans-${o.letter} ${reveal && o.letter === g.reveal.correctLetter ? 'right' : ''} ${reveal ? '' : 'pop'}" style="animation-delay:${i * 0.07}s" data-letter="${o.letter}">
-            <span class="opt-key"><span class="shape"></span>${o.letter}</span>
-            <span class="opt-text">${esc(o.text)}</span>
-            ${reveal ? `<span class="opt-votes">${votesFor(g, o.letter)}</span>` : ''}
-            ${reveal && o.letter === g.reveal.correctLetter ? '<span class="tick">✓</span>' : ''}
-          </div>`).join('')}
-      </div>
-      ${reveal ? revealBanner(g) : '<div class="answered" id="answered"></div>'}
-    </section>`;
-}
-
-function votesFor(g, letter) {
-  return g.reveal.results
-    .filter((r) => r.letter === letter)
-    .map((r) => `<span class="avatar pop" title="${esc(playerById(r.id)?.name)}">${esc(playerById(r.id)?.avatar)}</span>`)
-    .join('');
-}
-
-function revealBanner(g) {
-  const fast = g.reveal.fastestId && g.reveal.results.find((r) => r.id === g.reveal.fastestId);
-  const right = g.reveal.results.filter((r) => r.correct).length;
-  const p = fast && playerById(fast.id);
-  return `
-    <div class="reveal-banner rise">
-      ${p ? `<span class="fast">⚡ Mais rápido: ${esc(p.avatar)} ${esc(p.name)} · +${fmt(fast.gain)}</span>` : ''}
-      <span class="muted">${right === 0 ? 'Ninguém acertou essa! 😅' : `${right} de ${g.reveal.results.length} acertaram`}</span>
-    </div>`;
 }
 
 function mountBoard(g) {
   screenEl.innerHTML = `
     <section class="board">
-      <p class="eyebrow">Depois da pergunta ${g.index + 1} de ${g.total}</p>
+      <p class="eyebrow">${esc(g.name)} · depois da rodada ${g.index + 1} de ${g.total}</p>
       <h1>Placar</h1>
       <div class="rows">${rankingRows(g.ranking)}</div>
     </section>`;
@@ -324,18 +309,18 @@ function rankingRows(ranking) {
 
 function mountFinal(g) {
   const r = g.ranking;
-  const pod = (p, cls) => p ? `
-    <div class="pod ${cls} rise">
+  const pod = (p) => (p ? `
+    <div class="pod p${p.rank} rise">
       <span class="avatar">${esc(p.avatar)}</span>
       <span class="pn">${esc(p.name)}</span>
-      <span class="ps">${fmt(p.score)} pts · ${p.correct} acertos</span>
+      <span class="ps">${fmt(p.score)} pts${p.correct != null ? ` · ${p.correct} acertos` : ''}</span>
       <div class="block">${p.rank}º</div>
-    </div>` : '<div></div>';
+    </div>` : '<div></div>');
   screenEl.innerHTML = `
     <section class="final">
-      <p class="eyebrow">Fim de jogo · ${esc(g.themeLabel)}</p>
+      <p class="eyebrow">Fim de jogo · ${esc(g.name)}${g.themeLabel ? ` · ${esc(g.themeLabel)}` : ''}</p>
       <h1>${r[0] ? `${esc(r[0].name)} venceu! 🏆` : 'Fim de jogo'}</h1>
-      <div class="podium">${pod(r[1], `p${r[1]?.rank}`)}${pod(r[0], 'p1')}${pod(r[2], `p${r[2]?.rank}`)}</div>
+      <div class="podium">${pod(r[1])}${pod(r[0])}${pod(r[2])}</div>
       <div class="final-rest">${r.slice(3).map((p) => `<span>${p.rank}º ${esc(p.avatar)} ${esc(p.name)} · ${fmt(p.score)}</span>`).join('')}</div>
       <div class="final-actions">
         <button class="btn btn-go" id="btnAgain">Jogar de novo ↻</button>
@@ -346,26 +331,16 @@ function mountFinal(g) {
   $('#btnLobby').onclick = () => socket.emit('host:lobby');
 }
 
-function updateGame() {
-  const g = state.game;
-  if (g.phase !== 'question') return;
-  const answered = new Set(g.answeredIds || []);
-  const el = $('#answered');
-  if (!el) return;
-  const online = state.players.filter((p) => p.connected || answered.has(p.id));
-  el.innerHTML = `<span class="label">Responderam ${answered.size}/${online.length}</span>` +
-    online.map((p) => `<span class="avatar ${answered.has(p.id) ? 'done' : ''}" title="${esc(p.name)}">${esc(p.avatar)}</span>`).join('');
-}
-
 // Cronômetro suave, sincronizado com o relógio do servidor.
 function frame() {
   const g = state?.game;
-  if (g?.phase === 'question' && g.deadline) {
+  if (g?.deadline && INPUT_PHASES.includes(g.phase)) {
+    const total = g.duration || 20000;
     const left = Math.max(0, g.deadline - clock.now());
     const bar = $('[data-timer-bar]');
     const num = $('[data-timer-num]');
     if (bar) {
-      bar.style.transform = `scaleX(${left / (g.seconds * 1000)})`;
+      bar.style.transform = `scaleX(${left / total})`;
       bar.style.background = left < 5000 ? 'var(--A)' : 'var(--B)';
     }
     const secs = Math.ceil(left / 1000);
@@ -412,6 +387,7 @@ $('#btnSound').onclick = () => {
   syncSoundBtn();
 };
 $('#btnSkip').onclick = () => socket.emit('host:next');
+$('#btnMemes').onclick = () => openMemeManager(toast);
 $('#btnMenu').onclick = () => socket.emit('host:lobby');
 document.addEventListener('keydown', (e) => {
   if (e.target.closest('input, textarea')) return;
@@ -421,4 +397,5 @@ document.addEventListener('keydown', (e) => {
 });
 document.addEventListener('pointerdown', unlockAudio, { once: true });
 syncSoundBtn();
+loadMemes(() => soundOn);
 boot();

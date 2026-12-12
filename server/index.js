@@ -7,11 +7,14 @@ import QRCode from 'qrcode';
 import { RoomManager } from './rooms.js';
 import { CATALOG } from './games/index.js';
 import { AVATARS } from './util.js';
+import { memesRouter } from './memes.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 // Opcional: força a URL usada no QR code (ex.: https://jogos.seudominio.com.br).
 const PUBLIC_URL = (process.env.PUBLIC_URL || '').replace(/\/+$/, '');
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const MEMES_DIR = process.env.MEMES_DIR || path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'memes');
+const ADMIN_KEY = process.env.ADMIN_KEY || '';
 
 const app = express();
 const server = http.createServer(app);
@@ -26,6 +29,7 @@ app.use((_req, res, next) => {
   res.set('Referrer-Policy', 'same-origin');
   next();
 });
+app.use(memesRouter({ dir: MEMES_DIR, adminKey: ADMIN_KEY }));
 app.use('/assets', express.static(path.join(publicDir, 'assets'), { maxAge: 0, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 const sendPage = (file) => (_req, res) => {
@@ -107,10 +111,11 @@ io.on('connection', (socket) => {
     room.broadcast();
   });
 
-  socket.on('player:action', (payload) => {
+  socket.on('player:action', (payload, ack) => {
     const room = playerRoom();
-    if (!room || !isObj(payload) || typeof payload.type !== 'string') return;
-    room.playerAction(socket.data.playerId, payload.type, payload.payload);
+    if (!room || !isObj(payload) || typeof payload.type !== 'string') return reply(ack, { error: 'Você não está numa sala.' });
+    const result = room.playerAction(socket.data.playerId, payload.type, payload.payload);
+    reply(ack, isObj(result) ? result : { ok: Boolean(result) });
   });
 
   socket.on('player:leave', () => {

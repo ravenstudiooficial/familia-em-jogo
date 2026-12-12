@@ -1,26 +1,31 @@
 import { esc, fmt, makeClock, unlockAudio, sounds } from './shared.js';
+import { PHONE_GAMES } from './play-games.js';
 
 const socket = window.io();
 const clock = makeClock();
 const app = document.getElementById('app');
 const STORAGE = 'fej:player';
+const INPUT_PHASES = ['question', 'vote', 'guess', 'write', 'draw'];
 const $ = (sel) => app.querySelector(sel);
 
 let avatars = ['😎', '🤠', '👵', '👴', '🦊', '🐼', '🐸', '🦁', '🐯', '🐶', '🐱', '🐵'];
 let session = JSON.parse(localStorage.getItem(STORAGE) || 'null'); // { code, playerId, name, avatar }
 let state = null;
 let mountedKey = '';
-let pendingAnswer = null; // resposta tocada antes do servidor confirmar
 let lastSecs = null;
-let wakeLock = null;
 
 const pathCode = (location.pathname.match(/^\/j\/([a-z]{4})$/i)?.[1] || new URLSearchParams(location.search).get('c') || '').toUpperCase();
-
 const vibrate = (p) => navigator.vibrate?.(p);
+
 async function keepAwake() {
-  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { wakeLock = null; }
+  try { await navigator.wakeLock?.request('screen'); } catch { /* sem suporte */ }
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && state) keepAwake(); });
+
+// Envia uma ação do jogo e devolve a resposta do servidor (ex.: { error }).
+const send = (type, payload) => new Promise((resolve) => {
+  socket.timeout(5000).emit('player:action', { type, payload }, (err, res) => resolve(err ? { error: 'Conexão instável. Tente de novo.' } : res));
+});
 
 // ---------- Entrar / reconectar ----------
 function showJoin(error = '') {
@@ -30,7 +35,7 @@ function showJoin(error = '') {
   const code = pathCode || session?.code || '';
   const chosen = session?.avatar || avatars[Math.floor(Math.random() * avatars.length)];
   app.innerHTML = `
-    <section class="join" style="display:flex;flex-direction:column;gap:1.1rem">
+    <section class="join">
       <div class="brand"><span>◆</span> Família em Jogo</div>
       <div>
         <h1>Bora jogar!</h1>
@@ -69,7 +74,6 @@ function showJoin(error = '') {
   };
   $('#btnJoin').onclick = submit;
   $('#name').onkeydown = (e) => { if (e.key === 'Enter') submit(); };
-  (code ? $('#name') : codeInput).focus({ preventScroll: true });
 }
 
 function showError(msg) {
@@ -120,35 +124,57 @@ socket.on('player:state', (next) => {
 function keyOf(s) {
   const g = s.game;
   if (!g) return 'lobby';
-  const answered = g.phase === 'question' && (g.myAnswer || pendingAnswer?.index === g.index);
-  return `${g.phase}:${g.index}:${answered ? 'sent' : ''}`;
+  return `${g.id}:${g.phase}:${g.index}:${PHONE_GAMES[g.id]?.subkey?.(g) ?? ''}`;
+}
+
+const api = {
+  app,
+  send,
+  rerender: () => { mountedKey = ''; render(); },
+  vipButtons(buttons) {
+    if (!state?.me.isVip) return '';
+    return `<div class="vip-row">${buttons.map(([action, label, cls]) => `<button class="btn ${cls || 'btn-ghost'}" data-vip="${action}">${label}</button>`).join('')}</div>`;
+  },
+  bindVip() {
+    app.querySelectorAll('[data-vip]').forEach((b) => {
+      b.onclick = async () => {
+        unlockAudio();
+        vibrate(20);
+        const res = await send(b.dataset.vip);
+        if (res?.error) alertInline(res.error);
+      };
+    });
+  },
+};
+
+function alertInline(msg) {
+  let el = app.querySelector('.err.inline');
+  if (!el) {
+    el = document.createElement('p');
+    el.className = 'err inline';
+    el.setAttribute('role', 'alert');
+    app.appendChild(el);
+  }
+  el.textContent = msg;
 }
 
 function render() {
-  const key = keyOf(state);
-  if (state.game?.phase !== 'question') pendingAnswer = null;
-  document.body.className = state.game?.phase === 'reveal' ? (state.game.correct ? 'good' : 'bad') : '';
-  if (key === mountedKey && !state.game) return renderLobby(false); // contagem de jogadores pode mudar
-  if (key === mountedKey) return;
-  mountedKey = key;
   const g = state.game;
+  const mod = g && PHONE_GAMES[g.id];
+  document.body.className = g?.phase === 'reveal'
+    ? (g.gain > 0 ? 'good' : 'bad')
+    : (mod?.bodyClass?.(g) || '');
+  const key = keyOf(state);
+  if (key === mountedKey) {
+    if (!g) renderLobby(false); // contagem de jogadores pode mudar
+    return;
+  }
+  mountedKey = key;
+  lastSecs = null;
   if (!g) return renderLobby();
-  const views = { intro: renderIntro, question: renderQuestion, reveal: renderReveal, scoreboard: renderBoard, final: renderFinal };
-  views[g.phase]?.(g);
-}
-
-function vipButtons(buttons) {
-  if (!state.me.isVip) return '';
-  return `<div class="vip-row">${buttons.map(([action, label, cls]) => `<button class="btn ${cls || 'btn-ghost'}" data-vip="${action}">${label}</button>`).join('')}</div>`;
-}
-function bindVip() {
-  app.querySelectorAll('[data-vip]').forEach((b) => {
-    b.onclick = () => {
-      unlockAudio();
-      socket.emit('player:action', { type: b.dataset.vip });
-      vibrate(20);
-    };
-  });
+  const shared = { intro: renderIntro, scoreboard: renderBoard, final: renderFinal };
+  if (shared[g.phase]) return shared[g.phase](g);
+  mod?.phases?.[g.phase]?.(g, api);
 }
 
 function renderLobby(animate = true) {
@@ -164,11 +190,11 @@ function renderLobby(animate = true) {
       ${me.isVip ? `
         <div class="vip-card">
           <p>👑 <b>Você é o chefe da sala.</b> Quando todo mundo entrar, toque para começar.</p>
-          <button class="btn btn-go big" data-vip="vip:start">Começar ${esc(state.lobbyGame?.name || 'jogo')} ▶</button>
+          <button class="btn btn-go big" data-vip="vip:start">${esc(state.lobbyGame?.emoji || '')} Começar ${esc(state.lobbyGame?.name || 'jogo')}</button>
         </div>` : ''}
     </div>
     <div class="footer"><button class="link" id="btnLeave">Sair da sala</button></div>`;
-  bindVip();
+  api.bindVip();
   $('#btnLeave').onclick = () => {
     socket.emit('player:leave');
     session = null;
@@ -178,69 +204,14 @@ function renderLobby(animate = true) {
 }
 
 function renderIntro(g) {
+  const isQuiz = g.id === 'quiz';
   app.innerHTML = `
     <div class="center">
-      <div class="verdict pop">${esc(g.themeEmoji)}</div>
-      <p class="pill">${esc(g.themeLabel)}</p>
-      <h1>Prepare o dedo!</h1>
-      <p>As respostas aparecem aqui, cada vez numa ordem diferente. Leia antes de tocar 😉</p>
+      <div class="verdict pop">${esc(isQuiz ? g.themeEmoji : g.emoji)}</div>
+      <p class="pill">${esc(isQuiz ? g.themeLabel : g.name)}</p>
+      <h1>Prepare-se!</h1>
+      <p class="rules">${esc(g.rules)}</p>
     </div>`;
-}
-
-function renderQuestion(g) {
-  const sent = g.myAnswer || (pendingAnswer?.index === g.index ? pendingAnswer.letter : null);
-  if (sent) {
-    const opt = g.options.find((o) => o.letter === sent);
-    app.innerHTML = `
-      ${timerHead(g)}
-      <div class="center">
-        <h1>Resposta enviada ✓</h1>
-        <div class="sent-tile ans ans-${sent}"><span class="key">${sent}</span><span>${esc(opt?.text)}</span></div>
-        <p>Agora espera a galera… 👀</p>
-      </div>`;
-    return;
-  }
-  app.innerHTML = `
-    ${timerHead(g)}
-    <p class="qtext">${esc(g.question)}</p>
-    <div class="answers">
-      ${g.options.map((o, i) => `
-        <button class="answer ans ans-${o.letter} rise" style="animation-delay:${i * 0.05}s" data-letter="${o.letter}" aria-label="Letra ${o.letter}: ${esc(o.text)}">
-          <span class="key"><span class="shape"></span>${o.letter}</span>
-          <span class="txt">${esc(o.text)}</span>
-        </button>`).join('')}
-    </div>`;
-  app.querySelectorAll('[data-letter]').forEach((b) => {
-    b.onclick = () => {
-      if (pendingAnswer?.index === g.index) return;
-      pendingAnswer = { index: g.index, letter: b.dataset.letter };
-      vibrate(30);
-      socket.emit('player:action', { type: 'answer', payload: { letter: b.dataset.letter } });
-      render();
-    };
-  });
-}
-
-function timerHead(g) {
-  return `
-    <div class="qhead"><span>Pergunta ${g.index + 1}/${g.total}</span><span class="secs" data-secs>${g.seconds}</span></div>
-    <div class="timebar"><i data-bar></i></div>`;
-}
-
-function renderReveal(g) {
-  if (g.correct) { sounds.good(); vibrate([40, 60, 40]); } else { sounds.bad(); vibrate(250); }
-  app.innerHTML = `
-    <div class="center">
-      <div class="verdict pop">${g.correct ? '🎉' : g.myAnswer ? '😬' : '⏰'}</div>
-      <h1>${g.correct ? 'Acertou!' : g.myAnswer ? 'Não foi dessa vez' : 'O tempo acabou'}</h1>
-      ${g.correct ? `<div class="gain rise">+${fmt(g.gain)}</div>` : ''}
-      ${g.fastest ? '<p class="pill">⚡ Você foi o mais rápido!</p>' : ''}
-      ${g.streak >= 2 ? `<p class="pill">🔥 ${g.streak} seguidas</p>` : ''}
-      ${g.correct ? '' : `<p class="right-answer">Certa: ${esc(g.correctLetter)} · ${esc(g.correctText)}</p>`}
-      <p class="score-line">${fmt(g.score)} pontos · ${g.rank}º lugar</p>
-    </div>
-    ${vipButtons([['vip:next', 'Próxima ⏭']])}`;
-  bindVip();
 }
 
 function renderBoard(g) {
@@ -251,13 +222,14 @@ function renderBoard(g) {
       <p class="score-line">${fmt(g.score)} pontos</p>
       <p>de ${g.players} ${g.players === 1 ? 'jogador' : 'jogadores'} · olhe o placar na TV</p>
     </div>
-    ${vipButtons([['vip:next', 'Próxima pergunta ⏭']])}`;
-  bindVip();
+    ${api.vipButtons([['vip:next', 'Próxima rodada ⏭']])}`;
+  api.bindVip();
 }
 
 function renderFinal(g) {
   const medal = ['🥇', '🥈', '🥉'][g.rank - 1] || '👏';
   vibrate([60, 80, 60, 80, 120]);
+  sounds.final();
   app.innerHTML = `
     <div class="center">
       <div class="verdict pop">${medal}</div>
@@ -267,19 +239,20 @@ function renderFinal(g) {
         ${(g.podium || []).map((p) => `<div><span>${p.rank}º ${esc(p.avatar)} ${esc(p.name)}</span><span>${fmt(p.score)}</span></div>`).join('')}
       </div>
     </div>
-    ${vipButtons([['vip:restart', 'Jogar de novo ↻', 'btn-go'], ['vip:lobby', 'Menu']])}`;
-  bindVip();
+    ${api.vipButtons([['vip:restart', 'Jogar de novo ↻', 'btn-go'], ['vip:lobby', 'Menu']])}`;
+  api.bindVip();
 }
 
 // Cronômetro do celular.
 function frame() {
   const g = state?.game;
-  if (g?.phase === 'question' && g.deadline) {
+  if (g?.deadline && INPUT_PHASES.includes(g.phase)) {
+    const total = g.duration || 20000;
     const left = Math.max(0, g.deadline - clock.now());
     const bar = app.querySelector('[data-bar]');
     const secsEl = app.querySelector('[data-secs]');
     if (bar) {
-      bar.style.transform = `scaleX(${left / (g.seconds * 1000)})`;
+      bar.style.transform = `scaleX(${left / total})`;
       bar.style.background = left < 5000 ? 'var(--A)' : 'var(--B)';
     }
     const secs = Math.ceil(left / 1000);
@@ -287,7 +260,7 @@ function frame() {
       secsEl.textContent = secs;
       secsEl.classList.toggle('hurry', secs <= 5);
     }
-    if (secs !== lastSecs && secs <= 3 && secs > 0 && !g.myAnswer && !pendingAnswer) vibrate(15);
+    if (secs !== lastSecs && secs <= 3 && secs > 0 && app.querySelector('.answers, .people, .answer-form')) vibrate(15);
     lastSecs = secs;
   }
   requestAnimationFrame(frame);

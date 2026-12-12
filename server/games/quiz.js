@@ -209,6 +209,9 @@ export class QuizGame {
     const theme = THEMES[this.round?.theme] ? this.round.theme : this.options.theme;
     return {
       id: 'quiz',
+      name: 'Quiz Relâmpago',
+      emoji: '⚡',
+      rules: 'Responda no celular. Acerto vale de 500 a 1000 pontos: quanto mais rápido, mais pontos. Acertos seguidos dão bônus.',
       phase: this.phase,
       index: this.index,
       total: this.questions.length,
@@ -219,6 +222,7 @@ export class QuizGame {
       questionTheme: THEMES[theme].label,
       serverNow: this.now(),
       deadline: this.round?.deadline ?? null,
+      duration: this.limitMs,
     };
   }
 

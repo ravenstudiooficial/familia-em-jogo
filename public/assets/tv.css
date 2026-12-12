@@ -62,7 +62,7 @@ body { overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
 .seat.empty .pname { color: var(--muted); font-weight: 700; }
 
 .hero { display: grid; grid-template-columns: 15rem 1fr; background: var(--ink-2); border-radius: 22px; overflow: hidden; }
-.hero-id { background: var(--B); color: var(--ink); padding: 1.6rem 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.hero-id { background: var(--g, var(--B)); color: var(--ink); padding: 1.6rem 1.5rem; display: flex; flex-direction: column; gap: 0.5rem; }
 .hero-id .eyebrow { color: rgba(22,20,43,.6); }
 .hero-emoji { font-size: 3.4rem; line-height: 1; }
 .hero-id h2 { font-size: 2.2rem; }
@@ -164,3 +164,105 @@ body { overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
 .confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 .confetti i { position: absolute; top: -2rem; width: 0.8rem; height: 1.3rem; border-radius: 2px; animation: fall linear forwards; }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
+
+/* ---------- Seletor de jogos ---------- */
+.picker { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.7rem; }
+.pick {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; text-align: left;
+  background: var(--ink-2); border: 3px solid transparent; border-radius: 16px; padding: 0.8rem 0.9rem;
+  transition: transform 0.12s, border-color 0.12s;
+}
+.pick:hover { transform: translateY(-2px); border-color: var(--line); }
+.pick.on { border-color: var(--g); background: var(--ink-3); }
+.pick-emoji { font-size: 1.7rem; line-height: 1; }
+.pick-name { font-family: var(--display); font-weight: 800; font-size: 1rem; line-height: 1.15; }
+.hero-id h2 { margin-top: 0.4rem; }
+
+/* ---------- Telas dos jogos ---------- */
+.q-text.small { font-size: clamp(1.8rem, 2.4vw, 3rem); }
+.hl { font-style: normal; color: var(--B); }
+.lead-tv { font-size: 1.5rem; color: var(--muted); font-weight: 700; }
+.lead-tv b { color: var(--paper); }
+.center-text { text-align: center; font-size: 1.3rem; padding: 1rem; }
+.intro-rules { max-width: 46ch; margin: 0 auto; font-size: 1.45rem !important; color: var(--paper) !important; }
+.verdict-line { font-size: 2rem; font-weight: 800; }
+.verdict-line b { color: var(--B); }
+.big-answer { font-family: var(--display); font-weight: 800; font-size: clamp(3rem, 5vw, 6rem); color: var(--B); line-height: 1; }
+.blank { display: inline-block; min-width: 4em; border-bottom: 0.12em solid var(--B); color: transparent; }
+.avatar.mini { width: 1.6em; height: 1.6em; font-size: 1.05rem; }
+.answered .avatar.burned { opacity: 1; box-shadow: 0 0 0 3px var(--bad); filter: grayscale(0.6); }
+
+.tally { display: flex; flex-direction: column; gap: 0.55rem; max-width: 80rem; }
+.tally-row {
+  display: grid; grid-template-columns: auto auto minmax(8rem, 14rem) 1fr auto auto; align-items: center; gap: 1rem;
+  background: var(--ink-2); border-radius: var(--radius); padding: 0.55rem 1.1rem; font-size: 1.3rem; font-weight: 800;
+}
+.tally-row:has(.tp) { grid-template-columns: 3rem auto minmax(8rem, 1fr) auto auto auto; }
+.tally-row.top { outline: 3px solid var(--B); }
+.tally-row.burned { grid-template-columns: auto auto 1fr auto; opacity: 0.75; }
+.tally-row .avatar { font-size: 1.6rem; }
+.tally-row .tn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tally-row .tp { font-family: var(--display); font-size: 1.6rem; color: var(--muted); }
+.tally-row.top .tp { color: var(--gold); }
+.tbar { height: 0.7rem; background: var(--ink); border-radius: 999px; overflow: hidden; }
+.tbar i { display: block; height: 100%; background: var(--A); border-radius: inherit; }
+.tally-row.top .tbar i { background: var(--B); }
+.tc { color: var(--muted); font-size: 1.1rem; }
+.tv { display: flex; gap: 0.2rem; }
+.tval { font-variant-numeric: tabular-nums; }
+.tg { color: var(--good); }
+
+.lie-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 1rem; }
+.lie-card { background: var(--ink-2); border: 3px solid var(--line); border-radius: 18px; padding: 1.2rem 1.4rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.lie-text { font-family: var(--display); font-weight: 800; font-size: 2rem; line-height: 1.15; }
+.lie-who { font-weight: 800; font-size: 1rem; color: var(--A); text-transform: uppercase; letter-spacing: 0.04em; }
+.lie-card.truth { border-color: var(--good); background: #14402f; }
+.lie-card.truth .lie-who { color: var(--good); }
+.lie-voters { display: flex; flex-wrap: wrap; gap: 0.3rem; min-height: 1.8rem; font-size: 1rem; }
+
+.draw-screen { display: grid; grid-template-columns: auto 1fr; gap: 2rem; min-height: 0; align-items: start; }
+.canvas-wrap { height: calc(100vh - 7.5rem); aspect-ratio: 1; max-width: 62vw; background: #fff; border-radius: 20px; overflow: hidden; box-shadow: 0 10px 0 rgba(0,0,0,.35); }
+.canvas-wrap canvas { width: 100%; height: 100%; display: block; }
+.draw-side { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.drawer-tag { font-size: 1.5rem; font-weight: 700; }
+.hint { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+.hint span { width: 2.6rem; height: 3.2rem; border-bottom: 5px solid var(--B); display: grid; place-items: center; font-family: var(--display); font-size: 2rem; font-weight: 800; }
+.hint .gap { width: 1.2rem; }
+.feed { display: flex; flex-direction: column; gap: 0.45rem; }
+.feed-row { background: var(--ink-2); border-radius: 12px; padding: 0.5rem 0.9rem; font-size: 1.15rem; }
+.feed-row i { color: var(--muted); }
+.feed-row.ok { background: #14402f; color: var(--good); font-weight: 800; }
+
+.light { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2rem; border-radius: 28px; transition: background 0.05s; }
+.light.wait { background: #b3263a; }
+.light.go { background: #1fa55f; }
+.light-text { font-family: var(--display); font-weight: 800; font-size: 9rem; letter-spacing: 0.02em; }
+.light .answered .label { color: rgba(255,255,255,.85); }
+
+/* ---------- Memes ---------- */
+.meme { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; z-index: 50; background: rgba(10, 9, 24, .45); animation: memeFade .25s ease both; }
+.meme figure {
+  margin: 0; background: #fff; color: var(--ink); padding: 1rem 1rem 1.2rem; border-radius: 6px;
+  box-shadow: 0 30px 60px rgba(0,0,0,.5); transform: rotate(var(--tilt)); max-width: 40vw;
+  animation: memeIn .55s cubic-bezier(.2,1.4,.4,1) both;
+}
+.meme img { display: block; width: 100%; max-height: 62vh; object-fit: cover; border-radius: 3px; }
+.meme figcaption { font-family: var(--display); font-weight: 800; font-size: 2rem; line-height: 1.15; text-align: center; padding-top: 0.9rem; text-wrap: balance; }
+.meme.out { animation: memeFade .5s ease reverse both; }
+.meme.out figure { animation: memeOut .5s ease both; }
+@keyframes memeFade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes memeIn { from { transform: scale(.2) rotate(-25deg); opacity: 0; } to { transform: scale(1) rotate(var(--tilt)); opacity: 1; } }
+@keyframes memeOut { to { transform: translateY(120vh) rotate(25deg); } }
+
+.modal { position: fixed; inset: 0; background: rgba(10, 9, 24, .75); display: grid; place-items: center; z-index: 40; padding: 2rem; }
+.modal-box { background: var(--ink-2); border-radius: 22px; padding: 1.8rem; width: min(70rem, 100%); max-height: 90vh; overflow: auto; display: flex; flex-direction: column; gap: 1rem; }
+.modal-head { display: flex; justify-content: space-between; align-items: center; }
+.modal-head h2 { font-size: 2rem; }
+.modal-key, .modal-actions { display: flex; gap: 0.8rem; align-items: center; flex-wrap: wrap; }
+.modal-key input { font: inherit; font-size: 1.2rem; padding: 0.7rem 1rem; border-radius: 12px; border: 2px solid var(--line); background: var(--ink); color: var(--paper); }
+.modal-actions label { cursor: pointer; }
+.muted { color: var(--muted); }
+.meme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 0.8rem; }
+.meme-thumb { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--ink); }
+.meme-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.meme-thumb button { position: absolute; top: 0.4rem; right: 0.4rem; width: 2rem; height: 2rem; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; }

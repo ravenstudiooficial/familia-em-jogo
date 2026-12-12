@@ -88,7 +88,10 @@ export class Room {
   startGame(gameId, options) {
     const Factory = GAME_FACTORIES[gameId];
     if (!Factory) return { error: 'Esse jogo ainda não está disponível.' };
-    if (!this.playerList().some((p) => p.connected)) return { error: 'Precisa de pelo menos 1 jogador conectado.' };
+    const meta = CATALOG.find((g) => g.id === gameId);
+    const online = this.playerList().filter((p) => p.connected).length;
+    const min = meta?.minPlayers ?? 1;
+    if (online < min) return { error: `${meta.name} precisa de pelo menos ${min} ${min === 1 ? 'jogador' : 'jogadores'} conectados.` };
     this.touch();
     this.game?.destroy();
     this.gameOptions = options || {};
@@ -96,6 +99,7 @@ export class Room {
       getPlayers: () => this.playerList(),
       options: this.gameOptions,
       onChange: () => this.broadcast(),
+      emitHost: (event, data) => this.hostSocketId && this.emit(this.hostSocketId, event, data),
       now: this.now,
       schedule: this.schedule,
       rnd: this.rnd,
@@ -124,7 +128,7 @@ export class Room {
   playerAction(playerId, type, payload) {
     this.touch();
     const isVip = playerId === this.vipId;
-    if (type === 'vip:start' && isVip && !this.game) return this.startGame('quiz', payload?.options || this.gameOptions);
+    if (type === 'vip:start' && isVip && !this.game) return this.startGame(this.gameId || 'quiz', this.gameOptions);
     if (type === 'vip:next' && isVip) return this.next();
     if (type === 'vip:restart' && isVip && this.game?.phase === 'final') return this.restart();
     if (type === 'vip:lobby' && isVip) return this.backToLobby();
@@ -132,7 +136,7 @@ export class Room {
   }
 
   setLobbyOptions(gameId, options) {
-    if (this.game) return;
+    if (this.game || !GAME_FACTORIES[gameId]) return;
     this.gameId = gameId;
     this.gameOptions = options || {};
     this.broadcast();
@@ -159,7 +163,7 @@ export class Room {
       this.emit(p.socketId, 'player:state', {
         ...base,
         me: { id: p.id, name: p.name, avatar: p.avatar, isVip: p.id === this.vipId },
-        lobbyGame: lobbyGame ? { id: lobbyGame.id, name: lobbyGame.name, emoji: lobbyGame.emoji } : null,
+        lobbyGame: lobbyGame ? { id: lobbyGame.id, name: lobbyGame.name, emoji: lobbyGame.emoji, tagline: lobbyGame.tagline } : null,
         game: this.game?.playerView(p.id) ?? null,
       });
     }
