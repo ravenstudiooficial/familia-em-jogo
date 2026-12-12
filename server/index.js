@@ -26,7 +26,7 @@ app.use((_req, res, next) => {
   res.set('Referrer-Policy', 'same-origin');
   next();
 });
-app.use('/assets', express.static(path.join(publicDir, 'assets'), { maxAge: '1h' }));
+app.use('/assets', express.static(path.join(publicDir, 'assets'), { maxAge: 0, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 const sendPage = (file) => (_req, res) => {
   res.set('Cache-Control', 'no-cache');

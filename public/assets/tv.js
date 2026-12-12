@@ -120,7 +120,8 @@ function renderWelcome(notice) {
 
 // ---------- Lobby ----------
 function mountLobby() {
-  const quiz = catalog.games.find((g) => g.id === 'quiz') || { themes: [], rounds: [5, 10, 15], seconds: [15, 20, 30] };
+  const quiz = catalog.games.find((g) => g.id === 'quiz') || { name: 'Quiz Relâmpago', emoji: '⚡', tagline: '', themes: [], rounds: [5, 10, 15], seconds: [15, 20, 30] };
+  const soon = catalog.games.filter((g) => g.status === 'soon');
   const codeTiles = [...state.code].map((c) => `<span>${esc(c)}</span>`).join('');
   screenEl.innerHTML = `
     <section class="lobby">
@@ -133,30 +134,34 @@ function mountLobby() {
         <div class="code">${codeTiles}</div>
       </aside>
       <div class="lobby-main">
-        <div class="row-head"><h2>Quem vai jogar</h2><span id="pcount"></span></div>
+        <div class="row-head"><h2>Na sala</h2><span id="pcount"></span></div>
         <div class="players" id="players"></div>
-        <div class="row-head"><h2>Escolha o jogo</h2></div>
-        <div class="games">
-          ${catalog.games.map((g) => `
-            <button class="game ${g.status === 'soon' ? 'soon' : ''} ${g.id === selection.gameId ? 'selected' : ''}" data-game="${esc(g.id)}" ${g.status === 'soon' ? 'aria-disabled="true"' : ''}>
-              ${g.status === 'soon' ? '<span class="soon-tag">em breve</span>' : ''}
-              <span class="gemoji">${esc(g.emoji)}</span>
-              <span class="gname">${esc(g.name)}</span>
-              <span class="gdesc">${esc(g.tagline)}</span>
-            </button>`).join('')}
+        <article class="hero rise">
+          <div class="hero-id">
+            <span class="hero-emoji">${esc(quiz.emoji)}</span>
+            <p class="eyebrow">Jogo escolhido</p>
+            <h2>${esc(quiz.name)}</h2>
+            <p class="tag">${esc(quiz.tagline)}</p>
+          </div>
+          <div class="hero-body">
+            <div class="opt-group"><p class="eyebrow">Tema</p><div class="chips">
+              ${quiz.themes.map((t) => chip('theme', t.id, `${t.emoji} ${t.label}`)).join('')}
+            </div></div>
+            <div class="opt-line">
+              <div class="opt-group"><p class="eyebrow">Perguntas</p><div class="seg">
+                ${quiz.rounds.map((n) => chip('rounds', n, n)).join('')}
+              </div></div>
+              <div class="opt-group"><p class="eyebrow">Tempo</p><div class="seg">
+                ${quiz.seconds.map((n) => chip('seconds', n, `${n}s`)).join('')}
+              </div></div>
+              <div class="start-row"><p id="startHint"></p><button class="btn btn-go" id="btnStart">Começar ▶</button></div>
+            </div>
+          </div>
+        </article>
+        <div class="soon">
+          <span class="eyebrow">Em breve</span>
+          ${soon.map((g) => `<button class="soon-pill" data-soon="${esc(g.id)}" title="${esc(g.tagline)}">${esc(g.emoji)} ${esc(g.name)}</button>`).join('')}
         </div>
-        <div class="opts-panel">
-          <div class="opt-group"><p class="eyebrow">Tema</p><div class="chips">
-            ${quiz.themes.map((t) => chip('theme', t.id, `${t.emoji} ${t.label}`)).join('')}
-          </div></div>
-          <div class="opt-group"><p class="eyebrow">Perguntas</p><div class="chips">
-            ${quiz.rounds.map((n) => chip('rounds', n, n)).join('')}
-          </div></div>
-          <div class="opt-group"><p class="eyebrow">Tempo</p><div class="chips">
-            ${quiz.seconds.map((n) => chip('seconds', n, `${n}s`)).join('')}
-          </div></div>
-        </div>
-        <div class="start-row"><p id="startHint"></p><button class="btn btn-go" id="btnStart">Começar ▶</button></div>
       </div>
     </section>`;
 
@@ -168,10 +173,10 @@ function mountLobby() {
       saveOptions();
     };
   });
-  screenEl.querySelectorAll('.game').forEach((el) => {
+  screenEl.querySelectorAll('[data-soon]').forEach((el) => {
     el.onclick = () => {
-      const g = catalog.games.find((x) => x.id === el.dataset.game);
-      if (g?.status === 'soon') return toast(`${g.name} chega em breve!`);
+      const g = catalog.games.find((x) => x.id === el.dataset.soon);
+      toast(`${g.emoji} ${g.name}: ${g.tagline} Chega em breve!`);
     };
   });
   $('#btnStart').onclick = startGame;
@@ -193,18 +198,20 @@ function saveOptions() {
 function updateLobby() {
   const list = state.players;
   $('#pcount').textContent = `${list.length}/${state.maxPlayers}`;
-  const cards = list.map((p) => {
+  const rings = ['var(--A)', 'var(--B)', 'var(--C)', 'var(--D)'];
+  const cards = list.map((p, i) => {
     const isNew = !knownPlayers.has(p.id);
     return `
-      <div class="pcard ${p.connected ? '' : 'off'} ${isNew ? 'pop' : ''}">
+      <div class="seat ${p.connected ? '' : 'off'} ${isNew ? 'pop' : ''}" style="--ring:${rings[i % 4]}">
         ${p.id === state.vipId ? '<span class="crown" title="Chefe da sala: pode começar pelo celular">👑</span>' : ''}
         <button class="kick" data-kick="${esc(p.id)}" title="Remover ${esc(p.name)}">✕</button>
         <span class="avatar">${esc(p.avatar)}</span>
         <span class="pname">${esc(p.name)}</span>
       </div>`;
   });
-  const empties = Math.max(0, Math.min(6, state.maxPlayers) - list.length);
-  for (let i = 0; i < empties; i++) cards.push(`<div class="pcard empty">${i === 0 && !list.length ? 'esperando…' : ''}</div>`);
+  if (list.length < state.maxPlayers) {
+    cards.push(`<div class="seat empty"><span class="avatar">+</span><span class="pname">${list.length ? 'tem lugar' : 'esperando…'}</span></div>`);
+  }
   $('#players').innerHTML = cards.join('');
   $('#players').querySelectorAll('[data-kick]').forEach((b) => {
     b.onclick = () => socket.emit('host:kick', { playerId: b.dataset.kick });
