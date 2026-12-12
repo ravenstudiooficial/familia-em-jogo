@@ -1,0 +1,9 @@
+node_modules
+test
+scripts
+.git
+.agentsroom
+.claude
+.mcp.json
+*.md
+.env*

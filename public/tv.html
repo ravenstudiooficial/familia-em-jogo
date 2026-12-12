@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Família em Jogo · TV</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="/assets/base.css">
+  <link rel="stylesheet" href="/assets/tv.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">◆</span> Família em Jogo</div>
+    <div class="join-chip hidden" id="joinChip">Entre em <b id="chipUrl"></b> · código <b id="chipCode" class="chip-code"></b></div>
+    <nav class="tools">
+      <button class="tool hidden" id="btnSkip" title="Pular (tecla →)">Pular ⏭</button>
+      <button class="tool hidden" id="btnMenu" title="Voltar ao menu">Menu</button>
+      <button class="tool" id="btnSound" title="Som">🔊</button>
+      <button class="tool" id="btnFull" title="Tela cheia (tecla F)">⛶</button>
+    </nav>
+  </header>
+  <main id="screen" aria-live="polite"></main>
+  <div class="toast hidden" id="toast" role="status"></div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/assets/tv.js"></script>
+</body>
+</html>
