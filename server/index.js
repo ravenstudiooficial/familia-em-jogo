@@ -35,6 +35,7 @@ const sendPage = (file) => (_req, res) => {
 app.get('/', sendPage('play.html'));
 app.get('/j/:code', sendPage('play.html'));
 app.get('/tv', sendPage('tv.html'));
+app.get('/guia', sendPage('guia.html'));
 app.get('/health', (_req, res) => res.json({ ok: true, rooms: rooms.count() }));
 app.get('/api/catalog', (_req, res) => res.json({ games: CATALOG, avatars: AVATARS }));
 app.get('/api/join-url', (req, res) => res.json({ url: PUBLIC_URL || `${req.protocol}://${req.get('host')}` }));

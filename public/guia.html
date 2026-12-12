@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16142b">
+  <meta name="description" content="Como jogar o Família em Jogo: links, passo a passo, regras e jogos.">
+  <title>Família em Jogo · Guia</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⚡</text></svg>">
+  <link rel="stylesheet" href="/assets/base.css">
+  <style>
+    html { font-size: 18px; }
+    body { line-height: 1.55; }
+    .wrap { max-width: 56rem; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+    header { display: flex; align-items: center; gap: .5rem; font-family: var(--display); font-weight: 800; font-size: 1.1rem; }
+    header span { color: var(--B); }
+    .hero { padding: 2.5rem 0 2rem; }
+    .hero h1 { font-size: clamp(2.4rem, 6vw, 3.8rem); }
+    .hero h1 em { font-style: normal; color: var(--B); }
+    .hero p { color: var(--muted); font-size: 1.2rem; margin-top: 1rem; max-width: 36ch; }
+    h2 { font-size: 1.8rem; margin: 3rem 0 1rem; }
+    h3 { font-size: 1.25rem; margin-bottom: .4rem; }
+    p + p { margin-top: .6rem; }
+    .muted { color: var(--muted); }
+    .links { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 1rem; }
+    .link-card { display: block; text-decoration: none; color: var(--ink); background: var(--paper); border-radius: 18px; padding: 1.3rem; box-shadow: var(--shadow); }
+    .link-card .eyebrow { color: #6b6690; }
+    .link-card b { display: block; font-family: var(--display); font-size: 1.5rem; margin: .2rem 0 .5rem; }
+    .link-card code { display: block; background: var(--ink); color: var(--paper); border-radius: 10px; padding: .5rem .7rem; font-size: .85rem; word-break: break-all; }
+    .eyebrow { text-transform: uppercase; letter-spacing: .14em; font-weight: 800; font-size: .75rem; color: var(--muted); }
+    ol.steps { list-style: none; padding: 0; margin: 0; display: grid; gap: .8rem; counter-reset: s; }
+    ol.steps li { counter-increment: s; display: grid; grid-template-columns: 3rem 1fr; gap: 1rem; align-items: start; background: var(--ink-2); border-radius: var(--radius); padding: 1rem 1.2rem; border-left: 5px solid var(--c, var(--B)); }
+    ol.steps li::before { content: counter(s); font-family: var(--display); font-weight: 800; font-size: 2rem; line-height: 1; color: var(--c, var(--B)); }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; }
+    .box { background: var(--ink-2); border-radius: var(--radius); padding: 1.2rem; }
+    .game { display: grid; grid-template-columns: 4.5rem 1fr; gap: 1rem; background: var(--ink-2); border-radius: 18px; padding: 1.3rem; margin-bottom: 1rem; }
+    .game .ico { font-size: 2.6rem; width: 4.5rem; height: 4.5rem; display: grid; place-items: center; background: var(--ink-3); border-radius: 16px; }
+    .game.ready { border: 3px solid var(--B); }
+    .tag { display: inline-block; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: .2rem .6rem; border-radius: 999px; margin-left: .5rem; vertical-align: middle; }
+    .tag.on { background: var(--B); color: var(--ink); }
+    .tag.soon { background: var(--ink-3); color: var(--muted); }
+    .answers { display: flex; gap: .5rem; flex-wrap: wrap; margin: .8rem 0; }
+    .answers span { padding: .4rem .8rem; border-radius: 10px; font-weight: 800; }
+    table { width: 100%; border-collapse: collapse; margin-top: .8rem; }
+    td, th { text-align: left; padding: .6rem .4rem; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .1em; }
+    td:last-child { font-weight: 800; text-align: right; white-space: nowrap; }
+    .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+    .chips span { background: var(--ink-2); border: 2px solid var(--line); border-radius: 999px; padding: .35rem .8rem; font-weight: 700; font-size: .95rem; }
+    kbd { background: var(--paper); color: var(--ink); border-radius: 6px; padding: .05rem .45rem; font-weight: 800; font-family: var(--body); box-shadow: 0 2px 0 rgba(0,0,0,.4); }
+    details { background: var(--ink-2); border-radius: var(--radius); padding: 1rem 1.2rem; margin-bottom: .6rem; }
+    summary { font-weight: 800; cursor: pointer; }
+    details p { margin-top: .6rem; color: var(--muted); }
+    footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; }
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header><span>◆</span> Família em Jogo</header>
+
+  <section class="hero">
+    <p class="eyebrow">Guia da brincadeira</p>
+    <h1>A TV mostra.<br><em>O celular joga.</em></h1>
+    <p>Um notebook espelhado na TV vira o "palco". Cada pessoa entra pelo próprio celular, coloca o nome e responde ali mesmo.</p>
+  </section>
+
+  <h2>Links</h2>
+  <div class="links">
+    <a class="link-card" id="tvLink" href="/tv">
+      <span class="eyebrow">No notebook / TV</span>
+      <b>📺 Abrir a sala</b>
+      <code data-url="/tv">/tv</code>
+    </a>
+    <a class="link-card" id="playLink" href="/">
+      <span class="eyebrow">No celular de cada um</span>
+      <b>📱 Entrar para jogar</b>
+      <code data-url="/">/</code>
+    </a>
+  </div>
+  <p class="muted" style="margin-top:1rem">No celular dá para ler o QR code que aparece na TV. Ele já abre com o código da sala preenchido.</p>
+
+  <h2>Como jogar, passo a passo</h2>
+  <ol class="steps">
+    <li style="--c: var(--A)"><div><h3>Abra a sala no notebook</h3><p>Entre no link da TV, clique em <b>Abrir sala</b> e espelhe a tela na TV. Aperte <kbd>F</kbd> para tela cheia.</p></div></li>
+    <li style="--c: var(--B)"><div><h3>Todo mundo entra pelo celular</h3><p>Leia o QR code ou acesse o link do celular e digite o <b>código de 4 letras</b> da TV. Coloque seu nome e escolha um bonequinho.</p></div></li>
+    <li style="--c: var(--C)"><div><h3>Escolham o jogo e as regras</h3><p>Na TV: tema, quantidade de perguntas e tempo para responder. Depois é só apertar <b>Começar</b>.</p></div></li>
+    <li style="--c: var(--D)"><div><h3>Respondam no celular</h3><p>A pergunta aparece na TV e também no celular. Toque na resposta. Quanto mais rápido e certo, mais pontos.</p></div></li>
+    <li style="--c: var(--B)"><div><h3>Placar e pódio</h3><p>Depois de cada pergunta a TV mostra quem acertou, quem foi o mais rápido e o placar. No fim tem pódio e confete 🎉</p></div></li>
+  </ol>
+
+  <h2>O chefe da sala 👑</h2>
+  <div class="box">
+    <p>A <b>primeira pessoa que entra</b> vira o chefe da sala. Ela pode <b>começar o jogo, pular para a próxima pergunta e jogar de novo</b> direto pelo celular, sem ninguém precisar ir até o notebook.</p>
+  </div>
+
+  <h2>Jogos</h2>
+
+  <article class="game ready">
+    <div class="ico">⚡</div>
+    <div>
+      <h3>Quiz Relâmpago <span class="tag on">disponível</span></h3>
+      <p>A pergunta aparece na TV com 4 alternativas. Cada um responde no celular, e quem acerta mais rápido leva mais pontos.</p>
+      <p><b>A pegadinha:</b> no celular as letras aparecem <b>embaralhadas, diferente para cada pessoa e a cada rodada</b>. Não adianta decorar que o "A" fica em cima. Tem que ler a resposta!</p>
+      <div class="answers">
+        <span class="ans ans-C"><span class="shape"></span> C</span>
+        <span class="ans ans-A"><span class="shape"></span> A</span>
+        <span class="ans ans-D"><span class="shape"></span> D</span>
+        <span class="ans ans-B"><span class="shape"></span> B</span>
+      </div>
+      <table>
+        <tr><th>Pontuação</th><th></th></tr>
+        <tr><td>Acertou na hora</td><td>1.000 pts</td></tr>
+        <tr><td>Acertou no último segundo</td><td>500 pts</td></tr>
+        <tr><td>Bônus por acerto seguido (🔥)</td><td>+100 cada, até +300</td></tr>
+        <tr><td>Errou ou não respondeu</td><td>0 e zera a sequência</td></tr>
+      </table>
+      <p style="margin-top:1rem"><b>Temas:</b></p>
+      <div class="chips" style="margin-top:.5rem">
+        <span>🎲 Tudo Misturado</span><span>🧠 Conhecimentos Gerais</span><span>🤪 Curiosidades Malucas</span><span>🇧🇷 Brasil</span>
+        <span>🍲 Comida &amp; Cozinha</span><span>🐾 Bichos</span><span>🎬 TV, Música &amp; Cinema</span><span>🚀 Ciência &amp; Espaço</span>
+      </div>
+      <p class="muted" style="margin-top:.8rem">5, 10 ou 15 perguntas · 15, 20 ou 30 segundos cada. Para quem joga com os avós, 30 segundos é o mais tranquilo.</p>
+    </div>
+  </article>
+
+  <article class="game"><div class="ico">👉</div><div><h3>Quem é Mais Provável? <span class="tag soon">em breve</span></h3><p>A TV pergunta "quem da família dormiria no próprio casamento?" e todo mundo vota em alguém pelo celular.</p></div></article>
+  <article class="game"><div class="ico">🤥</div><div><h3>Mentira Convincente <span class="tag soon">em breve</span></h3><p>Cada um inventa uma resposta falsa para uma pergunta real. Ganha ponto quem achar a verdadeira e quem enganar os outros.</p></div></article>
+  <article class="game"><div class="ico">🎯</div><div><h3>Chute Certo <span class="tag soon">em breve</span></h3><p>Perguntas de número ("quantos degraus tem a Torre Eiffel?"). Quem chegar mais perto vence.</p></div></article>
+  <article class="game"><div class="ico">✏️</div><div><h3>Rabisco Maluco <span class="tag soon">em breve</span></h3><p>Um desenha no celular, o desenho aparece na TV e o resto tenta adivinhar.</p></div></article>
+  <article class="game"><div class="ico">🟢</div><div><h3>Reflexo <span class="tag soon">em breve</span></h3><p>Toque assim que a TV ficar verde. Quem tocar antes da hora perde pontos.</p></div></article>
+
+  <h2>Atalhos no notebook</h2>
+  <div class="grid2">
+    <div class="box"><kbd>F</kbd> tela cheia</div>
+    <div class="box"><kbd>Enter</kbd> começar o jogo</div>
+    <div class="box"><kbd>→</kbd> pular / próxima</div>
+    <div class="box">✕ no jogador: remover da sala</div>
+  </div>
+
+  <h2>Dúvidas rápidas</h2>
+  <details><summary>Quantas pessoas podem jogar?</summary><p>Até 12 celulares na mesma sala.</p></details>
+  <details><summary>Precisa estar no mesmo Wi-Fi?</summary><p>Não. Cada celular só precisa de internet: Wi-Fi da casa ou 4G/5G.</p></details>
+  <details><summary>O celular bloqueou ou a internet caiu. E agora?</summary><p>É só abrir o link de novo no mesmo celular: ele volta sozinho para a sala, com os pontos guardados.</p></details>
+  <details><summary>Alguém chegou no meio do jogo.</summary><p>Pode entrar a qualquer momento. Começa com 0 pontos e já joga a próxima pergunta.</p></details>
+  <details><summary>Fechei a aba da TV sem querer.</summary><p>Abra o link da TV de novo no mesmo notebook: a sala continua aberta, com os mesmos jogadores.</p></details>
+
+  <footer>Família em Jogo · feito para a noite de jogos em família ⚡</footer>
+</div>
+<script>
+  // Mostra os links completos do domínio onde o guia está aberto.
+  document.querySelectorAll('[data-url]').forEach((el) => { el.textContent = location.origin + el.dataset.url; });
+</script>
+</body>
+</html>

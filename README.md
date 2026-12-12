@@ -4,6 +4,7 @@ Plataforma de jogos em família: a **TV** (notebook espelhado) mostra o jogo e c
 
 - TV: `https://SEU-DOMINIO/tv` → "Abrir sala"
 - Celular: `https://SEU-DOMINIO` (ou lendo o QR code da TV) → código + nome + bonequinho
+- Guia para a família: `https://SEU-DOMINIO/guia`
 
 ## Jogos
 - **Quiz Relâmpago** ⚡: pergunta na TV, alternativas no celular em **ordem embaralhada por pessoa e por rodada**. Acerto vale 500–1000 pts conforme a rapidez, +100 por acerto seguido (até +300). 8 temas, 5/10/15 perguntas, 15/20/30s.
