@@ -130,3 +130,11 @@ body.go { background: #1fa55f; }
   align-items: center; justify-content: center; gap: 1rem; touch-action: manipulation; user-select: none;
 }
 .tap-pad small { font-family: var(--body); font-size: 1.1rem; font-weight: 700; opacity: 0.85; }
+
+/* ---------- Reações, times e jogos novos ---------- */
+.react-bar { position: sticky; bottom: max(0.4rem, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.3rem; background: var(--ink-2); border: 2px solid var(--line); border-radius: 18px; padding: 0.4rem; margin-top: auto; }
+.react-bar button { font-size: clamp(1.3rem, 6vw, 1.7rem); aspect-ratio: 1; border-radius: 12px; min-width: 0; padding: 0; display: grid; place-items: center; }
+.react-bar button:active { background: var(--ink-3); }
+.react-bar button.sent { animation: pop 0.4s ease; }
+.team-badge { background: var(--t); color: var(--ink) !important; font-weight: 800; padding: 0.4rem 1rem; border-radius: 999px; max-width: none !important; }
+.said-phone { margin: 0; font-family: var(--display); font-weight: 800; font-size: 1.5rem; line-height: 1.2; border-left: 6px solid var(--D); padding-left: 0.9rem; }

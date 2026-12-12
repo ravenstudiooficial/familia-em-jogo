@@ -166,7 +166,7 @@ body { overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
 
 /* ---------- Seletor de jogos ---------- */
-.picker { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.7rem; }
+.picker { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.6rem; }
 .pick {
   display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; text-align: left;
   background: var(--ink-2); border: 3px solid transparent; border-radius: 16px; padding: 0.8rem 0.9rem;
@@ -266,3 +266,51 @@ body { overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
 .meme-thumb { position: relative; aspect-ratio: 1; border-radius: 12px; overflow: hidden; background: var(--ink); }
 .meme-thumb img { width: 100%; height: 100%; object-fit: cover; }
 .meme-thumb button { position: absolute; top: 0.4rem; right: 0.4rem; width: 2rem; height: 2rem; border-radius: 50%; background: rgba(0,0,0,.65); color: #fff; }
+
+/* ---------- Times e campeonato ---------- */
+.head-tools { margin-left: auto; display: flex; gap: 0.8rem; align-items: center; }
+.head-tools .seg .chip { font-size: 0.9rem; padding: 0.4rem 0.8rem; }
+.season-btn { background: var(--B) !important; color: var(--ink) !important; border-color: var(--B) !important; font-weight: 800; }
+.team-hint { color: var(--muted); font-size: 0.95rem; margin-top: -0.8rem; }
+.seat.teamed { cursor: pointer; }
+.team-tag { position: absolute; bottom: 1.6rem; right: 0.3rem; width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center; background: var(--t); font-size: 1rem; box-shadow: 0 0 0 3px var(--ink); }
+.team-bars { display: flex; flex-direction: column; gap: 0.5rem; }
+.team-bar { display: grid; grid-template-columns: 13rem 1fr 7rem auto; gap: 1rem; align-items: center; background: var(--ink-2); border-radius: var(--radius); padding: 0.7rem 1.1rem; border-left: 8px solid var(--t); font-weight: 800; font-size: 1.35rem; }
+.team-bar .tbar i { background: var(--t); }
+.team-bar.lead { outline: 3px solid var(--t); }
+.team-score { text-align: right; font-variant-numeric: tabular-nums; }
+.team-members { font-size: 1.3rem; letter-spacing: 0.1em; }
+.season-box .rows { max-height: 40vh; overflow: auto; }
+.champ { display: flex; gap: 1.4rem; align-items: center; background: var(--ink); border-radius: 18px; padding: 1.2rem 1.4rem; border: 3px solid var(--gold); }
+.champ .avatar { font-size: 3.4rem; width: 5.4rem; height: 5.4rem; box-shadow: 0 0 0 5px var(--gold); }
+.champ h2 { font-size: 2.4rem; }
+.crowning { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; text-align: center; background: rgba(10, 9, 24, .92); cursor: pointer; }
+.crowning > div { display: flex; flex-direction: column; align-items: center; gap: 0.8rem; }
+.crowning .crown-emoji { font-size: 6rem; animation: pulse 1.2s ease-in-out infinite; }
+.crowning .avatar { font-size: 6rem; width: 10rem; height: 10rem; box-shadow: 0 0 0 8px var(--gold); }
+.crowning h1 { font-size: 6rem; color: var(--gold); }
+
+/* ---------- Reações ao vivo ---------- */
+.reaction { position: fixed; bottom: -4rem; z-index: 45; pointer-events: none; display: flex; flex-direction: column; align-items: center; animation: floatUp 2.6s cubic-bezier(.2,.7,.3,1) forwards; }
+.reaction .r-emoji { font-size: 4rem; filter: drop-shadow(0 6px 10px rgba(0,0,0,.4)); }
+.reaction .r-who { font-size: 1.4rem; background: var(--t, var(--ink-3)); border-radius: 999px; padding: 0.1rem 0.4rem; margin-top: -0.4rem; }
+@keyframes floatUp {
+  0% { transform: translate(0, 0) scale(.6); opacity: 0; }
+  15% { opacity: 1; transform: translate(calc(var(--drift) * .3), -18vh) scale(1.1); }
+  100% { transform: translate(var(--drift), -75vh) scale(1); opacity: 0; }
+}
+
+/* ---------- Quem é Essa Foto? / Quem Disse Isso? ---------- */
+.photo-screen { display: grid; grid-template-columns: auto 1fr; gap: 2rem; min-height: 0; align-items: start; }
+.photo-frame { height: calc(100vh - 7.5rem); aspect-ratio: 3 / 4; max-width: 55vw; border-radius: 20px; overflow: hidden; background: #000; box-shadow: 0 10px 0 rgba(0,0,0,.35); }
+.photo-frame img { width: 100%; height: 100%; object-fit: cover; transition: filter .6s; }
+.photo-frame:not(.revealed) img { animation: zoomTease 14s ease-out both; }
+@keyframes zoomTease { from { transform: scale(1.9); } to { transform: scale(1); } }
+.name-list { display: flex; flex-direction: column; gap: 0.6rem; }
+.name-list span { background: var(--ink-2); border-radius: 14px; padding: 0.8rem 1.2rem; font-family: var(--display); font-weight: 800; font-size: 2rem; }
+.said { margin: 1rem 0; font-family: var(--display); font-weight: 800; font-size: clamp(2.6rem, 4.2vw, 5rem); line-height: 1.1; color: var(--paper); text-wrap: balance; border-left: 10px solid var(--D); padding-left: 1.6rem; }
+
+/* ---------- Gerenciar fotos ---------- */
+.meme-card { display: flex; flex-direction: column; gap: 0.4rem; }
+.who-input { font: inherit; font-weight: 700; font-size: 0.95rem; padding: 0.4rem 0.6rem; border-radius: 10px; border: 2px solid var(--line); background: var(--ink); color: var(--paper); width: 100%; }
+.who-input.saved { border-color: var(--good); }

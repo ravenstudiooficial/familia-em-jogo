@@ -100,3 +100,27 @@ export const RABISCO = [
   'balão', 'castelo', 'coroa', 'fantasma', 'robô', 'dinossauro', 'arco-íris', 'ponte', 'trem', 'sapato',
   'boneco de neve', 'pipa', 'sereia', 'abacaxi', 'cenoura', 'vela', 'lâmpada', 'sorriso', 'olho', 'mão',
 ];
+
+// Quem Disse Isso? — perguntas pessoais, leves, para todas as idades
+export const QUEM_DISSE = [
+  'Qual o pior presente que você já ganhou?',
+  'Qual comida você odiava quando criança?',
+  'Se você ganhasse na loteria, qual a primeira coisa que compraria?',
+  'Qual o seu talento mais inútil?',
+  'Qual mania você tem que ninguém sabe?',
+  'Qual música você canta no chuveiro?',
+  'Qual foi o maior mico que você já pagou?',
+  'Se você fosse um animal, qual seria?',
+  'Qual a desculpa mais esfarrapada que você já deu?',
+  'O que você faria com um dia inteiro sem ninguém te ligar?',
+  'Qual o apelido mais estranho que já te deram?',
+  'Qual programa de TV você vê escondido?',
+  'Qual o seu prato preferido de domingo?',
+  'Se pudesse jantar com qualquer pessoa famosa, quem seria?',
+  'Qual foi o seu primeiro emprego ou bico?',
+  'Qual o lugar mais estranho onde você já dormiu?',
+  'O que você levaria para uma ilha deserta?',
+  'Qual a sua lembrança mais engraçada da infância?',
+  'Qual superpoder você queria ter?',
+  'Qual a coisa mais cara que você já perdeu?',
+];

@@ -154,3 +154,75 @@ test('sala: chefe começa o jogo escolhido na TV e jogo exige mínimo de jogador
   assert.equal(room.game.meta.id, 'rabisco');
   room.destroy();
 });
+
+import { FotoGame } from '../server/games/foto.js';
+import { QuemDisseGame } from '../server/games/quemdisse.js';
+
+test('Quem é Essa Foto: opções incluem a certa, sem repetir, e acerto rápido pontua', () => {
+  const list = players('Ana', 'Beto');
+  const photos = () => [{ url: '/memes/a.jpg', who: 'Tia Lu' }, { url: '/memes/b.jpg', who: 'Vô Zé' }];
+  const clock = fakeClock();
+  const game = new FotoGame({ getPlayers: () => list, options: { rounds: 5 }, now: clock.now, schedule: clock.schedule, photos });
+  assert.equal(game.total, 2);
+  game.start();
+  clock.runNext();
+  const { who } = game.round.photo;
+  const opts = game.playerView('p0').choices;
+  assert.ok(opts.includes(who));
+  assert.equal(new Set(opts).size, opts.length);
+  assert.equal(game.hostView().who, null, 'não revela antes da hora');
+  clock.advance(1000);
+  game.handle('p0', 'pick', { name: who });
+  game.handle('p1', 'pick', { name: opts.find((o) => o !== who) });
+  assert.equal(game.phase, 'reveal');
+  assert.ok(game.score('p0').score > 900);
+  assert.equal(game.score('p1').score, 0);
+  assert.ok(FotoGame.canStart({ photos: () => [] }));
+  assert.equal(FotoGame.canStart({ photos }), null);
+});
+
+test('Quem Disse Isso: autor não vota na própria resposta e ganha por quem enganou', () => {
+  const list = players('Ana', 'Beto', 'Caio');
+  const { game, clock } = make(QuemDisseGame, list, { rounds: 2 });
+  assert.equal(game.phase, 'write');
+  game.handle('p0', 'answer', { text: 'resposta da Ana' });
+  game.handle('p1', 'answer', { text: 'resposta do Beto' });
+  game.handle('p2', 'answer', { text: 'resposta do Caio' });
+  assert.equal(game.phase, 'guess');
+  assert.equal(game.hostView().authorId, undefined, 'autor fica escondido na TV');
+  const author = game.round.current.author;
+  const others = list.map((p) => p.id).filter((id) => id !== author);
+  assert.equal(game.handle(author, 'guess', { target: others[0] }), false);
+  game.handle(others[0], 'guess', { target: author });
+  game.handle(others[1], 'guess', { target: others[0] });
+  assert.equal(game.phase, 'reveal');
+  assert.equal(game.score(others[0]).score, 500);
+  assert.equal(game.score(author).score, 150);
+  clock.runNext();
+  assert.equal(game.phase, 'guess', 'segue para a próxima resposta da mesma pergunta');
+  assert.equal(game.round.step, 1);
+});
+
+test('sala: times equilibrados, campeonato soma no fim do jogo e reação tem limite', () => {
+  const sent = [];
+  const clock = fakeClock();
+  const room = new Room('TIME', { emit: (...a) => sent.push(a), now: clock.now, schedule: clock.schedule });
+  room.hostSocketId = 'host';
+  const a = room.join({ name: 'Ana', socketId: 's1' }).player;
+  const b = room.join({ name: 'Beto', socketId: 's2' }).player;
+  room.setTeams(2);
+  assert.notEqual(room.teamOf.get(a.id), room.teamOf.get(b.id));
+  const c = room.join({ name: 'Caio', socketId: 's3' }).player;
+  assert.ok([0, 1].includes(room.teamOf.get(c.id)));
+  assert.equal(room.react(a.id, '😂'), true);
+  assert.equal(room.react(a.id, '😂'), false, 'muito rápido');
+  assert.equal(room.react(a.id, '💩'), false, 'emoji fora da lista');
+  room.startGame('chute', { rounds: 5 });
+  room.game.score(a.id).score = 1234;
+  room.game.finish();
+  assert.equal(room.seasonView().games, 1);
+  assert.equal(room.seasonView().ranking[0].id, a.id);
+  room.game.onChange();
+  assert.equal(room.seasonView().ranking[0].score, 1234, 'não conta o mesmo jogo duas vezes');
+  room.destroy();
+});

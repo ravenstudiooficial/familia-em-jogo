@@ -33,18 +33,23 @@ export async function loadMemes(isSoundOn) {
   return memes;
 }
 
-// Sorteia sem repetir até passar por todas as fotos.
-function nextMeme() {
+const norm = (t) => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+// Se a legenda fala de alguém que está marcado numa foto, usa a foto dessa pessoa.
+// Senão sorteia sem repetir até passar por todas.
+function nextMeme(who) {
+  const mine = who ? memes.filter((m) => m.who && norm(m.who) === norm(who)) : [];
+  if (mine.length) return mine[Math.floor(Math.random() * mine.length)].url;
   if (!bag.length) bag = [...memes].sort(() => Math.random() - 0.5);
-  return bag.pop();
+  return bag.pop().url;
 }
 
-export function showMeme(caption, { force = false, delay = 1300 } = {}) {
+export function showMeme(caption, { force = false, delay = 1300, who = null } = {}) {
   if (!memes.length) return;
   const now = Date.now();
   if (!force && now - lastShown < COOLDOWN_MS) return;
   lastShown = now;
-  const src = nextMeme();
+  const src = nextMeme(who);
   setTimeout(() => {
     document.querySelector('.meme')?.remove();
     const el = document.createElement('div');
@@ -67,11 +72,11 @@ export function memeFor(g, player) {
   const last = ranking.length > 1 ? ranking[ranking.length - 1] : null;
 
   if (g.phase === 'final') {
-    if (last) showMeme(`Prêmio consolação: ${last.name} 🏅`, { force: true, delay: 2600 });
+    if (last) showMeme(`Prêmio consolação: ${last.name} 🏅`, { force: true, delay: 2600, who: last.name });
     return;
   }
   if (g.phase === 'scoreboard') {
-    if (last && chance(0.35)) showMeme(`${last.name} olhando o placar agora:`);
+    if (last && chance(0.35)) showMeme(`${last.name} olhando o placar agora:`, { who: last.name });
     return;
   }
   if (g.phase !== 'reveal') return;
@@ -82,23 +87,26 @@ export function memeFor(g, player) {
     else if (chance(0.3)) showMeme();
   }
   if (g.id === 'provavel' && g.result?.topIds?.length && chance(0.5)) {
-    showMeme(`${name(g.result.topIds[0])} descobrindo o que a família pensa:`);
+    showMeme(`${name(g.result.topIds[0])} descobrindo o que a família pensa:`, { who: name(g.result.topIds[0]) });
   }
   if (g.id === 'mentira') {
     const lie = (g.result || []).find((o) => !o.truth && !o.house && o.voters.length && o.authors.length);
-    if (lie && chance(0.6)) showMeme(`${name(lie.voters[0])} caindo na mentira de ${name(lie.authors[0])}:`);
+    if (lie && chance(0.6)) showMeme(`${name(lie.voters[0])} caindo na mentira de ${name(lie.authors[0])}:`, { who: name(lie.voters[0]) });
     else if (chance(0.25)) showMeme();
   }
   if (g.id === 'chute' && g.result?.length > 1 && chance(0.5)) {
     const worst = g.result[g.result.length - 1];
-    showMeme(`${name(worst.id)} chutando ${worst.value}${g.unit ? ` ${g.unit}` : ''} com toda a confiança:`);
+    showMeme(`${name(worst.id)} chutando ${worst.value}${g.unit ? ` ${g.unit}` : ''} com toda a confiança:`, { who: name(worst.id) });
   }
   if (g.id === 'rabisco') {
-    if (!g.guessedIds?.length) showMeme(`Todo mundo tentando entender o desenho de ${g.drawer?.name || 'alguém'}:`, { force: true });
+    if (!g.guessedIds?.length) showMeme(`Todo mundo tentando entender o desenho de ${g.drawer?.name || 'alguém'}:`, { force: true, who: g.drawer?.name });
     else if (chance(0.3)) showMeme();
   }
+  if (g.id === 'quemdisse' && g.result && !g.result.guesses.some((x) => x.correct) && g.result.guesses.length && chance(0.6)) {
+    showMeme(`${name(g.result.author)} depois de enganar a família inteira:`, { who: name(g.result.author) });
+  }
   if (g.id === 'reflexo' && g.result?.early?.length) {
-    showMeme(`${name(g.result.early[0])} queimando a largada:`, { force: true });
+    showMeme(`${name(g.result.early[0])} queimando a largada:`, { force: true, who: name(g.result.early[0]) });
   }
 }
 
@@ -121,7 +129,7 @@ export function openMemeManager(toast) {
   modal.innerHTML = `
     <div class="modal-box" role="dialog" aria-label="Memes da família">
       <div class="modal-head"><h2>😂 Memes da família</h2><button class="tool" data-close>Fechar ✕</button></div>
-      <p class="muted">As fotos aparecem de surpresa na TV durante os jogos. Ficam só no servidor, não no código.</p>
+      <p class="muted">As fotos aparecem de surpresa na TV durante os jogos e no jogo <b>Quem é Essa Foto?</b>. Escreva <b>quem é</b> embaixo de cada uma: o meme da pessoa aparece quando a legenda falar dela. Ficam só no servidor, não no código.</p>
       <div class="modal-key ${localStorage.getItem(KEY) ? 'hidden' : ''}">
         <input type="password" id="memeKey" placeholder="Senha de admin" autocomplete="off">
         <button class="btn btn-go" id="memeKeyOk">Entrar</button>
@@ -140,7 +148,7 @@ export function openMemeManager(toast) {
 
   const renderGrid = () => {
     $('#memeGrid').innerHTML = memes.length
-      ? memes.map((src) => `<div class="meme-thumb"><img src="${esc(src)}" alt="" loading="lazy"><button data-del="${esc(src.split('/').pop())}" title="Apagar">✕</button></div>`).join('')
+      ? memes.map((m) => `<div class="meme-card"><div class="meme-thumb"><img src="${esc(m.url)}" alt="" loading="lazy"><button data-del="${esc(m.url.split('/').pop())}" title="Apagar">✕</button></div><input class="who-input" data-who="${esc(m.url.split('/').pop())}" value="${esc(m.who)}" placeholder="Quem é?" maxlength="24"></div>`).join('')
       : '<p class="muted">Nenhum meme ainda.</p>';
     modal.querySelectorAll('[data-del]').forEach((b) => {
       b.onclick = async () => {
@@ -152,6 +160,15 @@ export function openMemeManager(toast) {
     });
   };
 
+  modal.addEventListener('change', async (e) => {
+    const input = e.target.closest('[data-who]');
+    if (!input) return;
+    const res = await fetch(`/api/memes/${input.dataset.who}`, { method: 'PATCH', headers: { ...headers(), 'content-type': 'application/json' }, body: JSON.stringify({ who: input.value }) });
+    if (res.status === 401) return toast('Entre com a senha de admin para marcar as fotos.');
+    input.classList.add('saved');
+    setTimeout(() => input.classList.remove('saved'), 1200);
+    await loadMemes();
+  });
   modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-close]')) modal.remove(); });
   $('#memeKeyOk').onclick = async () => {
     const key = $('#memeKey').value.trim();

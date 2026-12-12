@@ -92,6 +92,7 @@ socket.on('host:replaced', () => {
 socket.on('host:sound', (name) => play(name));
 socket.on('draw:stroke', (data) => rabiscoLive.stroke(data));
 socket.on('draw:clear', () => rabiscoLive.clear());
+socket.on('react', (r) => floatReaction(r));
 socket.on('host:state', (next) => {
   state = next;
   if (next.game) clock.sync(next.game.serverNow);
@@ -102,7 +103,7 @@ socket.on('host:state', (next) => {
 function screenKey(s) {
   if (!s) return 'welcome';
   if (!s.game) return 'lobby';
-  return `game:${s.game.id}:${s.game.phase}:${s.game.index}`;
+  return `game:${s.game.id}:${s.game.phase}:${s.game.index}:${s.game.step ?? ''}`;
 }
 
 function render() {
@@ -169,7 +170,16 @@ function mountLobby() {
         <div class="code">${codeTiles}</div>
       </aside>
       <div class="lobby-main">
-        <div class="row-head"><h2>Na sala</h2><span id="pcount"></span></div>
+        <div class="row-head">
+          <h2>Na sala</h2><span id="pcount"></span>
+          <div class="head-tools">
+            <div class="seg" id="teamSeg" title="Jogar em times">
+              ${[[0, 'Sem times'], [2, '2 times'], [3, '3 times']].map(([n, l]) => `<button class="chip" data-teams="${n}" aria-pressed="${state.teams.length === n}">${l}</button>`).join('')}
+            </div>
+            <button class="chip season-btn ${state.season.games ? '' : 'hidden'}" id="btnSeason">🏆 Campeonato da noite</button>
+          </div>
+        </div>
+        <p class="team-hint ${state.teams.length ? '' : 'hidden'}">Clique num jogador para trocar de time.</p>
         <div class="players" id="players"></div>
         <div class="row-head"><h2>Escolha o jogo</h2></div>
         <div class="picker">
@@ -215,7 +225,84 @@ function mountLobby() {
     };
   });
   $('#btnStart').onclick = startGame;
+  screenEl.querySelectorAll('[data-teams]').forEach((b) => {
+    b.onclick = () => socket.emit('host:teams', { count: Number(b.dataset.teams) });
+  });
+  $('#btnSeason').onclick = openSeason;
   persist();
+}
+
+const TEAM_COLOR = (t) => (t == null ? null : `var(--${['A', 'B', 'C'][t]})`);
+
+// Soma os pontos por time a partir do ranking do jogo (ou do campeonato).
+function teamTotals(ranking) {
+  if (!state.teams.length) return [];
+  return state.teams.map((t, i) => {
+    const members = ranking.filter((r) => ctx.player(r.id)?.team === i);
+    return { ...t, index: i, score: members.reduce((n, r) => n + r.score, 0), members };
+  }).sort((a, b) => b.score - a.score);
+}
+
+function teamBars(ranking) {
+  const totals = teamTotals(ranking);
+  if (!totals.length) return '';
+  const max = Math.max(1, ...totals.map((t) => t.score));
+  return `<div class="team-bars">${totals.map((t, i) => `
+    <div class="team-bar ${i === 0 && t.score > 0 ? 'lead' : ''}" style="--t: var(--${t.color})">
+      <span class="team-name">${esc(t.emoji)} ${esc(t.name)}</span>
+      <span class="tbar"><i style="width:${(t.score / max) * 100}%"></i></span>
+      <span class="team-score">${fmt(t.score)}</span>
+      <span class="team-members">${t.members.map((m) => esc(m.avatar)).join('')}</span>
+    </div>`).join('')}</div>`;
+}
+
+function openSeason() {
+  const { ranking, games } = state.season;
+  document.querySelector('.modal')?.remove();
+  const modal = document.createElement('div');
+  modal.className = 'modal';
+  const champ = ranking[0];
+  modal.innerHTML = `
+    <div class="modal-box season-box">
+      <div class="modal-head"><h2>🏆 Campeonato da noite</h2><button class="tool" data-close>Fechar ✕</button></div>
+      <p class="muted">${games} ${games === 1 ? 'jogo' : 'jogos'} somados. Cada jogo que termina entra aqui.</p>
+      ${champ ? `<div class="champ pop"><span class="avatar">${esc(champ.avatar)}</span><div><p class="eyebrow">Liderando a noite</p><h2>${esc(champ.name)}</h2><p class="muted">${fmt(champ.score)} pontos · ${champ.wins} ${champ.wins === 1 ? 'vitória' : 'vitórias'}</p></div></div>` : ''}
+      ${teamBars(ranking)}
+      <div class="rows">${ranking.map((r, i) => `
+        <div class="rrow"><span class="rk">${i + 1}º</span><span class="avatar">${esc(r.avatar)}</span>
+        <span class="nm"><span>${esc(r.name)}</span></span><span class="sc">${fmt(r.score)}</span><span class="gn">${'🏅'.repeat(Math.min(r.wins, 5))}</span><span></span></div>`).join('')}</div>
+      <div class="final-actions">
+        <button class="btn btn-go" id="btnCrown">Coroar o campeão 👑</button>
+        <button class="btn btn-ghost" id="btnSeasonReset">Zerar campeonato</button>
+      </div>
+    </div>`;
+  document.body.appendChild(modal);
+  modal.addEventListener('click', (e) => { if (e.target === modal || e.target.closest('[data-close]')) modal.remove(); });
+  modal.querySelector('#btnSeasonReset').onclick = () => { socket.emit('host:season:reset'); modal.remove(); };
+  modal.querySelector('#btnCrown').onclick = () => {
+    modal.remove();
+    if (!champ) return;
+    const crown = document.createElement('div');
+    crown.className = 'crowning';
+    crown.innerHTML = `<div class="pop"><div class="crown-emoji">👑</div><span class="avatar">${esc(champ.avatar)}</span><p class="eyebrow">Campeão da noite</p><h1>${esc(champ.name)}</h1><p class="lead-tv">${fmt(champ.score)} pontos em ${games} ${games === 1 ? 'jogo' : 'jogos'}</p></div>`;
+    document.body.appendChild(crown);
+    play('final');
+    confetti();
+    crown.onclick = () => crown.remove();
+    setTimeout(() => crown.remove(), 12000);
+  };
+}
+
+// Reação vinda de um celular: sobe flutuando na TV.
+function floatReaction({ emoji, avatar, team }) {
+  const el = document.createElement('div');
+  el.className = 'reaction';
+  el.style.left = `${8 + Math.random() * 84}%`;
+  el.style.setProperty('--drift', `${Math.random() * 80 - 40}px`);
+  if (team != null) el.style.setProperty('--t', TEAM_COLOR(team));
+  el.innerHTML = `<span class="r-emoji">${esc(emoji)}</span><span class="r-who">${esc(avatar)}</span>`;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 2600);
 }
 
 function updateLobby() {
@@ -224,7 +311,8 @@ function updateLobby() {
   $('#pcount').textContent = `${list.length}/${state.maxPlayers}`;
   const rings = ['var(--A)', 'var(--B)', 'var(--C)', 'var(--D)'];
   const cards = list.map((p, i) => `
-    <div class="seat ${p.connected ? '' : 'off'} ${knownPlayers.has(p.id) ? '' : 'pop'}" style="--ring:${rings[i % 4]}">
+    <div class="seat ${p.connected ? '' : 'off'} ${knownPlayers.has(p.id) ? '' : 'pop'} ${state.teams.length ? 'teamed' : ''}" data-seat="${esc(p.id)}" style="--ring:${TEAM_COLOR(p.team) || rings[i % 4]}">
+      ${p.team != null && state.teams[p.team] ? `<span class="team-tag" style="--t: var(--${state.teams[p.team].color})">${esc(state.teams[p.team].emoji)}</span>` : ''}
       ${p.id === state.vipId ? '<span class="crown" title="Chefe da sala: pode começar pelo celular">👑</span>' : ''}
       <button class="kick" data-kick="${esc(p.id)}" title="Remover ${esc(p.name)}">✕</button>
       <span class="avatar">${esc(p.avatar)}</span>
@@ -235,8 +323,17 @@ function updateLobby() {
   }
   $('#players').innerHTML = cards.join('');
   $('#players').querySelectorAll('[data-kick]').forEach((b) => {
-    b.onclick = () => socket.emit('host:kick', { playerId: b.dataset.kick });
+    b.onclick = (e) => { e.stopPropagation(); socket.emit('host:kick', { playerId: b.dataset.kick }); };
   });
+  if (state.teams.length) {
+    $('#players').querySelectorAll('[data-seat]').forEach((el) => {
+      el.onclick = () => socket.emit('host:team', { playerId: el.dataset.seat });
+    });
+  }
+  screenEl.querySelectorAll('[data-teams]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.teams) === state.teams.length)));
+  $('.team-hint')?.classList.toggle('hidden', !state.teams.length);
+  $('#btnSeason')?.classList.toggle('hidden', !state.season.games);
+  if ($('#btnSeason')) $('#btnSeason').textContent = `🏆 Campeonato da noite (${state.season.games})`;
   knownPlayers = new Set(list.map((p) => p.id));
   const online = list.filter((p) => p.connected).length;
   const min = meta?.minPlayers ?? 1;
@@ -285,6 +382,7 @@ function mountBoard(g) {
     <section class="board">
       <p class="eyebrow">${esc(g.name)} · depois da rodada ${g.index + 1} de ${g.total}</p>
       <h1>Placar</h1>
+      ${teamBars(g.ranking)}
       <div class="rows">${rankingRows(g.ranking)}</div>
     </section>`;
   requestAnimationFrame(() => screenEl.querySelectorAll('.bar i').forEach((b) => { b.style.width = b.dataset.w; }));
@@ -319,7 +417,12 @@ function mountFinal(g) {
   screenEl.innerHTML = `
     <section class="final">
       <p class="eyebrow">Fim de jogo · ${esc(g.name)}${g.themeLabel ? ` · ${esc(g.themeLabel)}` : ''}</p>
-      <h1>${r[0] ? `${esc(r[0].name)} venceu! 🏆` : 'Fim de jogo'}</h1>
+      <h1>${(() => {
+        const teams = teamTotals(r);
+        if (teams.length && teams[0].score > 0) return `${esc(teams[0].emoji)} ${esc(teams[0].name)} venceu! 🏆`;
+        return r[0] ? `${esc(r[0].name)} venceu! 🏆` : 'Fim de jogo';
+      })()}</h1>
+      ${teamBars(r)}
       <div class="podium">${pod(r[1])}${pod(r[0])}${pod(r[2])}</div>
       <div class="final-rest">${r.slice(3).map((p) => `<span>${p.rank}º ${esc(p.avatar)} ${esc(p.name)} · ${fmt(p.score)}</span>`).join('')}</div>
       <div class="final-actions">

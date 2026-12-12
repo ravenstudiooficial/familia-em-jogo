@@ -4,6 +4,8 @@ import { ChuteGame } from './chute.js';
 import { MentiraGame } from './mentira.js';
 import { RabiscoGame } from './rabisco.js';
 import { ReflexoGame } from './reflexo.js';
+import { FotoGame } from './foto.js';
+import { QuemDisseGame } from './quemdisse.js';
 import { THEMES } from '../data/questions.js';
 
 const seg = (key, label, values, suffix = '', def) => ({
@@ -43,6 +45,16 @@ export const CATALOG = [
     options: [seg('laps', 'Desenhos por pessoa', [1, 2], '', 1), seg('seconds', 'Tempo', [60, 80, 100], 's', 80)],
   },
   {
+    id: 'foto', name: 'Quem é Essa Foto?', emoji: '📸', color: 'B', minPlayers: 1,
+    tagline: 'Fotos da família na TV. Quem reconhece primeiro leva mais pontos.',
+    options: [seg('rounds', 'Fotos', [5, 8, 12], '', 8), seg('seconds', 'Tempo', [10, 15, 20], 's', 15)],
+  },
+  {
+    id: 'quemdisse', name: 'Quem Disse Isso?', emoji: '🗣️', color: 'D', minPlayers: 3,
+    tagline: 'Todos respondem uma pergunta pessoal. Depois: adivinhe quem escreveu cada resposta.',
+    options: [seg('rounds', 'Perguntas', [2, 3, 4], '', 3), seg('writeSeconds', 'Tempo p/ responder', [45, 60, 90], 's', 60)],
+  },
+  {
     id: 'reflexo', name: 'Reflexo', emoji: '🟢', color: 'C', minPlayers: 1,
     tagline: 'Toque assim que a tela ficar verde. Tocou antes? Queimou!',
     options: [seg('rounds', 'Rodadas', [5, 8, 10], '', 5)],
@@ -56,4 +68,6 @@ export const GAME_FACTORIES = {
   chute: ChuteGame,
   rabisco: RabiscoGame,
   reflexo: ReflexoGame,
+  foto: FotoGame,
+  quemdisse: QuemDisseGame,
 };

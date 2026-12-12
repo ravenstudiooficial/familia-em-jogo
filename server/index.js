@@ -7,7 +7,7 @@ import QRCode from 'qrcode';
 import { RoomManager } from './rooms.js';
 import { CATALOG } from './games/index.js';
 import { AVATARS } from './util.js';
-import { memesRouter } from './memes.js';
+import { memesRouter, createMemeStore } from './memes.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 // Opcional: força a URL usada no QR code (ex.: https://jogos.seudominio.com.br).
@@ -19,7 +19,8 @@ const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, { pingInterval: 10000, pingTimeout: 8000 });
-const rooms = new RoomManager({ emit: (socketId, event, data) => io.to(socketId).emit(event, data) });
+const memeStore = createMemeStore(MEMES_DIR);
+const rooms = new RoomManager({ emit: (socketId, event, data) => io.to(socketId).emit(event, data), getPhotos: () => memeStore.labeledSync() });
 setInterval(() => rooms.sweep(), 10 * 60 * 1000).unref();
 
 app.set('trust proxy', true);
@@ -29,7 +30,7 @@ app.use((_req, res, next) => {
   res.set('Referrer-Policy', 'same-origin');
   next();
 });
-app.use(memesRouter({ dir: MEMES_DIR, adminKey: ADMIN_KEY }));
+app.use(memesRouter({ store: memeStore, adminKey: ADMIN_KEY }));
 app.use('/assets', express.static(path.join(publicDir, 'assets'), { maxAge: 0, setHeaders: (res) => res.set('Cache-Control', 'no-cache') }));
 
 const sendPage = (file) => (_req, res) => {
@@ -99,6 +100,9 @@ io.on('connection', (socket) => {
   socket.on('host:restart', () => hostRoom()?.restart());
   socket.on('host:lobby', () => hostRoom()?.backToLobby());
   socket.on('host:kick', (payload) => isObj(payload) && hostRoom()?.remove(payload.playerId));
+  socket.on('host:teams', (payload) => isObj(payload) && hostRoom()?.setTeams(payload.count));
+  socket.on('host:team', (payload) => isObj(payload) && hostRoom()?.cycleTeam(payload.playerId));
+  socket.on('host:season:reset', () => hostRoom()?.resetSeason());
 
   socket.on('player:join', (payload, ack) => {
     if (!isObj(payload)) return reply(ack, { error: 'Dados inválidos.' });
@@ -116,6 +120,11 @@ io.on('connection', (socket) => {
     if (!room || !isObj(payload) || typeof payload.type !== 'string') return reply(ack, { error: 'Você não está numa sala.' });
     const result = room.playerAction(socket.data.playerId, payload.type, payload.payload);
     reply(ack, isObj(result) ? result : { ok: Boolean(result) });
+  });
+
+  socket.on('player:react', (payload) => {
+    const room = playerRoom();
+    if (room && isObj(payload)) room.react(socket.data.playerId, payload.emoji);
   });
 
   socket.on('player:leave', () => {

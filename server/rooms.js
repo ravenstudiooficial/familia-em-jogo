@@ -3,9 +3,16 @@ import { GAME_FACTORIES, CATALOG } from './games/index.js';
 
 export const MAX_PLAYERS = 12;
 const ROOM_TTL_MS = 3 * 60 * 60 * 1000; // sala sem atividade por 3h é descartada
+export const TEAMS = [
+  { name: 'Time Coral', color: 'A', emoji: '🔥' },
+  { name: 'Time Sol', color: 'B', emoji: '☀️' },
+  { name: 'Time Mar', color: 'C', emoji: '🌊' },
+];
+export const REACTIONS = ['😂', '😱', '👏', '🔥', '😍', '🤡', '😭', '🤯'];
+const REACT_GAP_MS = 600;
 
 export class Room {
-  constructor(code, { emit, now = Date.now, schedule = defaultSchedule, rnd = randomInt }) {
+  constructor(code, { emit, now = Date.now, schedule = defaultSchedule, rnd = randomInt, getPhotos = () => [] }) {
     this.code = code;
     this.hostToken = newId();
     this.hostSocketId = null;
@@ -17,7 +24,72 @@ export class Room {
     this.now = now;
     this.schedule = schedule;
     this.rnd = rnd;
+    this.getPhotos = getPhotos;
+    this.teamCount = 0;
+    this.teamOf = new Map();
+    this.season = new Map(); // campeonato da noite: playerId -> { score, wins }
+    this.seasonGames = 0;
+    this.lastReact = new Map();
     this.touch();
+  }
+
+  // ---------- Times ----------
+  setTeams(count) {
+    this.teamCount = [0, 2, 3].includes(Number(count)) ? Number(count) : 0;
+    this.teamOf.clear();
+    if (this.teamCount) this.playerList().forEach((p, i) => this.teamOf.set(p.id, i % this.teamCount));
+    this.broadcast();
+  }
+
+  cycleTeam(playerId) {
+    if (!this.teamCount || !this.players.has(playerId)) return;
+    this.teamOf.set(playerId, ((this.teamOf.get(playerId) ?? -1) + 1) % this.teamCount);
+    this.broadcast();
+  }
+
+  smallestTeam() {
+    const sizes = Array.from({ length: this.teamCount }, (_, t) => [...this.teamOf.values()].filter((x) => x === t).length);
+    return sizes.indexOf(Math.min(...sizes));
+  }
+
+  // ---------- Campeonato da noite ----------
+  recordSeason() {
+    if (!this.game || this.game.phase !== 'final' || this.game.seasonCounted) return;
+    this.game.seasonCounted = true;
+    const ranking = this.game.ranking();
+    if (!ranking.some((r) => r.score > 0)) return;
+    this.seasonGames++;
+    for (const r of ranking) {
+      const s = this.season.get(r.id) || { score: 0, wins: 0 };
+      s.score += r.score;
+      if (r.rank === 1) s.wins++;
+      this.season.set(r.id, s);
+    }
+  }
+
+  resetSeason() {
+    this.season.clear();
+    this.seasonGames = 0;
+    this.broadcast();
+  }
+
+  seasonView() {
+    const list = this.playerList()
+      .filter((p) => this.season.has(p.id))
+      .map((p) => ({ id: p.id, name: p.name, avatar: p.avatar, ...this.season.get(p.id) }))
+      .sort((a, b) => b.score - a.score || b.wins - a.wins);
+    return { games: this.seasonGames, ranking: list };
+  }
+
+  // ---------- Reações ao vivo ----------
+  react(playerId, emoji) {
+    const p = this.players.get(playerId);
+    if (!p || !REACTIONS.includes(emoji) || !this.hostSocketId) return false;
+    const at = this.now();
+    if (at - (this.lastReact.get(playerId) || 0) < REACT_GAP_MS) return false;
+    this.lastReact.set(playerId, at);
+    this.emit(this.hostSocketId, 'react', { emoji, avatar: p.avatar, name: p.name, team: this.teamOf.get(playerId) ?? null });
+    return true;
   }
 
   touch() {
@@ -56,6 +128,7 @@ export class Room {
       joinedAt: this.now(),
     };
     this.players.set(player.id, player);
+    if (this.teamCount) this.teamOf.set(player.id, this.smallestTeam());
     if (!this.vipId) this.vipId = player.id;
     if (this.hostSocketId) this.emit(this.hostSocketId, 'host:sound', 'join');
     this.broadcast();
@@ -80,6 +153,7 @@ export class Room {
     if (!p) return;
     if (p.socketId) this.emit(p.socketId, 'player:removed', {});
     this.players.delete(playerId);
+    this.teamOf.delete(playerId);
     if (this.vipId === playerId) this.vipId = this.playerList()[0]?.id ?? null;
     this.game?.playersChanged?.();
     this.broadcast();
@@ -92,13 +166,16 @@ export class Room {
     const online = this.playerList().filter((p) => p.connected).length;
     const min = meta?.minPlayers ?? 1;
     if (online < min) return { error: `${meta.name} precisa de pelo menos ${min} ${min === 1 ? 'jogador' : 'jogadores'} conectados.` };
+    const blocked = Factory.canStart?.({ photos: this.getPhotos });
+    if (blocked) return { error: blocked };
     this.touch();
     this.game?.destroy();
     this.gameOptions = options || {};
     this.game = new Factory({
       getPlayers: () => this.playerList(),
       options: this.gameOptions,
-      onChange: () => this.broadcast(),
+      onChange: () => { this.recordSeason(); this.broadcast(); },
+      photos: this.getPhotos,
       emitHost: (event, data) => this.hostSocketId && this.emit(this.hostSocketId, event, data),
       now: this.now,
       schedule: this.schedule,
@@ -148,7 +225,10 @@ export class Room {
       vipId: this.vipId,
       stage: this.game ? 'game' : 'lobby',
       maxPlayers: MAX_PLAYERS,
-      players: this.playerList().map(({ id, name, avatar, connected }) => ({ id, name, avatar, connected })),
+      players: this.playerList().map(({ id, name, avatar, connected }) => ({ id, name, avatar, connected, team: this.teamOf.get(id) ?? null })),
+      teams: this.teamCount ? TEAMS.slice(0, this.teamCount) : [],
+      season: this.seasonView(),
+      reactions: REACTIONS,
     };
   }
 
@@ -162,7 +242,7 @@ export class Room {
       if (!p.socketId) continue;
       this.emit(p.socketId, 'player:state', {
         ...base,
-        me: { id: p.id, name: p.name, avatar: p.avatar, isVip: p.id === this.vipId },
+        me: { id: p.id, name: p.name, avatar: p.avatar, isVip: p.id === this.vipId, team: this.teamOf.get(p.id) ?? null },
         lobbyGame: lobbyGame ? { id: lobbyGame.id, name: lobbyGame.name, emoji: lobbyGame.emoji, tagline: lobbyGame.tagline } : null,
         game: this.game?.playerView(p.id) ?? null,
       });

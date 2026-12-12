@@ -173,8 +173,31 @@ function render() {
   lastSecs = null;
   if (!g) return renderLobby();
   const shared = { intro: renderIntro, scoreboard: renderBoard, final: renderFinal };
-  if (shared[g.phase]) return shared[g.phase](g);
-  mod?.phases?.[g.phase]?.(g, api);
+  if (shared[g.phase]) shared[g.phase](g);
+  else mod?.phases?.[g.phase]?.(g, api);
+  if (REACT_PHASES.includes(g.phase)) addReactions();
+}
+
+// Barra de reações: aparece nas telas de espera e de resultado.
+const REACT_PHASES = ['intro', 'reveal', 'scoreboard', 'final'];
+let lastReactAt = 0;
+function addReactions() {
+  const list = state?.reactions || [];
+  if (!list.length || app.querySelector('.react-bar')) return;
+  const bar = document.createElement('div');
+  bar.className = 'react-bar';
+  bar.innerHTML = list.map((e) => `<button data-react="${esc(e)}" aria-label="Reagir ${esc(e)}">${esc(e)}</button>`).join('');
+  bar.onclick = (ev) => {
+    const b = ev.target.closest('[data-react]');
+    if (!b || Date.now() - lastReactAt < 600) return;
+    lastReactAt = Date.now();
+    socket.emit('player:react', { emoji: b.dataset.react });
+    vibrate(15);
+    b.classList.remove('sent');
+    void b.offsetWidth;
+    b.classList.add('sent');
+  };
+  app.appendChild(bar);
 }
 
 function renderLobby(animate = true) {
@@ -194,7 +217,10 @@ function renderLobby(animate = true) {
         </div>` : ''}
     </div>
     <div class="footer"><button class="link" id="btnLeave">Sair da sala</button></div>`;
+  const team = me.team != null ? state.teams[me.team] : null;
+  if (team) $('.me-avatar').insertAdjacentHTML('afterend', `<p class="team-badge" style="--t: var(--${team.color})">${esc(team.emoji)} Você é do ${esc(team.name)}</p>`);
   api.bindVip();
+  addReactions();
   $('#btnLeave').onclick = () => {
     socket.emit('player:leave');
     session = null;

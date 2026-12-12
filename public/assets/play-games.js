@@ -368,4 +368,95 @@ function reflexoPad(g, api, go) {
   if (go) vibrate(60);
 }
 
-export const PHONE_GAMES = { quiz, provavel, chute, mentira, rabisco, reflexo };
+
+// ---------- Quem é Essa Foto? ----------
+const foto = {
+  subkey: (g) => (g.myPick ? 'sent' : ''),
+  phases: {
+    vote(g, api) {
+      if (g.myPick) {
+        api.app.innerHTML = `${head(g, 'Foto')}${waitScreen('Resposta enviada ✓', 'Será que acertou? Olhe a TV 👀', `<p class="right-answer">${esc(g.myPick)}</p>`)}`;
+        return;
+      }
+      api.app.innerHTML = `${head(g, 'Foto')}
+        <p class="qtext">Quem é na foto da TV? 📸</p>
+        <div class="answers">
+          ${g.choices.map((n, i) => `<button class="answer plain rise" style="animation-delay:${i * 0.05}s" data-name="${esc(n)}"><span class="txt">${esc(n)}</span></button>`).join('')}
+        </div>`;
+      api.app.querySelectorAll('[data-name]').forEach((b) => {
+        b.onclick = () => { vibrate(30); api.send('pick', { name: b.dataset.name }); };
+      });
+    },
+    reveal(g, api) {
+      resultScreen(api, g, {
+        good: g.correct,
+        emoji: g.correct ? '📸' : g.myPick ? '🙈' : '⏰',
+        title: g.correct ? 'Reconheceu!' : g.myPick ? 'Não era…' : 'O tempo acabou',
+        lines: [`<p class="right-answer">Era: ${esc(g.who)}</p>`],
+      });
+    },
+  },
+};
+
+// ---------- Quem Disse Isso? ----------
+const quemdisse = {
+  subkey: (g) => `${g.step ?? ''}:${g.phase === 'write' && g.myAnswer ? 'sent' : ''}${g.phase === 'guess' && g.myGuess ? 'voted' : ''}`,
+  phases: {
+    write(g, api) {
+      if (g.myAnswer) {
+        api.app.innerHTML = `${head(g, 'Pergunta')}${waitScreen('Resposta guardada 🤫', 'Ninguém vai saber que foi você… será?', `<p class="right-answer">${esc(g.myAnswer)}</p>`)}`;
+        return;
+      }
+      api.app.innerHTML = `${head(g, 'Pergunta')}
+        <p class="qtext">${esc(g.prompt)}</p>
+        <p class="unit">Responda com sinceridade (ou não 😏). Depois a família tenta adivinhar quem escreveu.</p>
+        ${formHtml('saidForm', { placeholder: 'Sua resposta', max: 60, button: 'Enviar 🗣️' })}`;
+      textForm(api, { id: 'saidForm', send: (text) => api.send('answer', { text }) });
+    },
+    guess(g, api) {
+      const quote = `<blockquote class="said-phone">“${esc(g.answer)}”</blockquote>`;
+      if (g.isMine) {
+        api.app.innerHTML = `${head(g, `Resposta ${g.step + 1}/${g.steps} ·`)}${quote}${waitScreen('Essa é a sua! 😐', 'Faça cara de paisagem enquanto a família vota…')}`;
+        return;
+      }
+      if (g.myGuess) {
+        const p = g.choices.find((c) => c.id === g.myGuess);
+        api.app.innerHTML = `${head(g, `Resposta ${g.step + 1}/${g.steps} ·`)}${quote}${waitScreen('Voto enviado ✓', `Você acha que foi ${esc(p?.avatar)} ${esc(p?.name)}`)}`;
+        return;
+      }
+      api.app.innerHTML = `${head(g, `Resposta ${g.step + 1}/${g.steps} ·`)}
+        ${quote}
+        <p class="unit">Quem escreveu isso?</p>
+        <div class="people">
+          ${g.choices.map((c) => `<button class="person" data-target="${esc(c.id)}"><span class="avatar">${esc(c.avatar)}</span><span>${esc(c.name)}</span></button>`).join('')}
+        </div>`;
+      api.app.querySelectorAll('[data-target]').forEach((b) => {
+        b.onclick = () => { vibrate(30); api.send('guess', { target: b.dataset.target }); };
+      });
+    },
+    reveal(g, api) {
+      if (!g.answer) {
+        resultScreen(api, g, { good: false, emoji: '🦗', title: 'Ninguém respondeu essa!' });
+        return;
+      }
+      const who = g.author ? `${esc(g.author.avatar)} ${esc(g.author.name)}` : '?';
+      if (g.isMine) {
+        resultScreen(api, g, {
+          good: g.fooled > 0,
+          emoji: g.fooled ? '😏' : '🫣',
+          title: g.fooled ? `Enganou ${g.fooled} ${g.fooled === 1 ? 'pessoa' : 'pessoas'}!` : 'Te descobriram!',
+          lines: [`<p class="pill">“${esc(g.answer)}”</p>`],
+        });
+        return;
+      }
+      resultScreen(api, g, {
+        good: g.correct,
+        emoji: g.correct ? '🕵️' : '🤔',
+        title: g.correct ? 'Descobriu!' : 'Errou o autor',
+        lines: [`<p class="right-answer">Foi ${who}</p>`],
+      });
+    },
+  },
+};
+
+export const PHONE_GAMES = { quiz, provavel, chute, mentira, rabisco, reflexo, foto, quemdisse };

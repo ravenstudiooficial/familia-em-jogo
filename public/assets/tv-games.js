@@ -250,8 +250,62 @@ const reflexoLight = (go) => `
     <div class="answered light-progress" id="progress"></div>
   </section>`;
 
+
+// ---------- Quem é Essa Foto? ----------
+function fotoScreen(g, ctx) {
+  const reveal = g.phase === 'reveal';
+  const right = reveal ? g.result.filter((r) => r.correct) : [];
+  return `
+    <section class="photo-screen">
+      <div class="photo-frame ${reveal ? 'revealed' : ''}"><img src="${esc(g.photo)}" alt=""></div>
+      <aside class="draw-side">
+        ${head(g, roundOf(g, 'Foto'), '', !reveal)}
+        ${reveal
+          ? `<p class="eyebrow">Era</p><div class="big-answer pop">${esc(g.who)}</div>
+             <p class="lead-tv">${right.length ? `Acertaram: ${right.map((r) => `${esc(ctx.player(r.id)?.avatar)} ${esc(ctx.player(r.id)?.name)}`).join(', ')}` : 'Ninguém reconheceu! 🙈'}</p>`
+          : `<h1 class="q-text small">Quem é?</h1>
+             <div class="name-list">${g.options.map((n) => `<span>${esc(n)}</span>`).join('')}</div>
+             <div class="answered" id="progress"></div>`}
+      </aside>
+    </section>`;
+}
+
+// ---------- Quem Disse Isso? ----------
+function quemDisseScreen(g, ctx) {
+  const reveal = g.phase === 'reveal';
+  if (reveal && !g.result) {
+    return `<section class="q">${head(g, roundOf(g, 'Pergunta'), 'Quem Disse Isso?', false)}<h1 class="q-text">${esc(g.prompt)}</h1><div class="verdict-line">Ninguém respondeu essa! 🦗</div></section>`;
+  }
+  const author = reveal ? ctx.player(g.result.author) : null;
+  const right = reveal ? g.result.guesses.filter((x) => x.correct).map((x) => ctx.player(x.id)).filter(Boolean) : [];
+  return `
+    <section class="q">
+      ${head(g, `Resposta ${g.step + 1} de ${g.steps}`, esc(g.prompt), !reveal)}
+      <blockquote class="said pop">“${esc(g.answer)}”</blockquote>
+      ${reveal
+        ? `<div class="verdict-line rise">Quem disse foi ${esc(author?.avatar)} <b>${esc(author?.name)}</b>!</div>
+           <p class="lead-tv">${right.length ? `Descobriram: ${right.map((p) => `${esc(p.avatar)} ${esc(p.name)}`).join(', ')}` : 'Enganou todo mundo! 😏'}</p>`
+        : '<p class="lead-tv">Quem escreveu isso? Vote no celular!</p><div class="answered" id="progress"></div>'}
+    </section>`;
+}
+
 // Registro: fases de cada jogo e atualização ao vivo.
 export const TV_GAMES = {
+  foto: {
+    phases: { vote: fotoScreen, reveal: fotoScreen },
+    update: (g, ctx) => g.phase === 'vote' && progress(ctx, g.answeredIds, 'Responderam'),
+  },
+  quemdisse: {
+    phases: {
+      write: (g) => `<section class="q">${head(g, roundOf(g, 'Pergunta'), 'Quem Disse Isso?')}<h1 class="q-text">${esc(g.prompt)}</h1><p class="lead-tv">Respondam no celular. Ninguém vai saber quem escreveu… por enquanto 🤫</p><div class="answered" id="progress"></div></section>`,
+      guess: quemDisseScreen,
+      reveal: quemDisseScreen,
+    },
+    update: (g, ctx) => {
+      if (g.phase === 'write') progress(ctx, g.writtenIds, 'Responderam');
+      if (g.phase === 'guess') progress(ctx, g.guessedIds, 'Votaram');
+    },
+  },
   quiz: {
     phases: { question: quizScreen, reveal: quizScreen },
     update: (g, ctx) => g.phase === 'question' && progress(ctx, g.answeredIds, 'Responderam'),
