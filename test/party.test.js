@@ -226,3 +226,54 @@ test('sala: times equilibrados, campeonato soma no fim do jogo e reação tem li
   assert.equal(room.seasonView().ranking[0].score, 1234, 'não conta o mesmo jogo duas vezes');
   room.destroy();
 });
+
+import { ImpostorGame } from '../server/games/impostor.js';
+
+test('Impostor: só ele não vê a palavra, pistas em turno, pego ainda pode chutar a palavra', () => {
+  const list = players('Ana', 'Beto', 'Caio');
+  const { game } = make(ImpostorGame, list, { rounds: 3 });
+  assert.equal(game.phase, 'clue');
+  const imp = game.round.impostorId;
+  const others = list.map((p) => p.id).filter((id) => id !== imp);
+  assert.equal(game.playerView(imp).word, null);
+  assert.equal(game.playerView(others[0]).word, game.round.word);
+  assert.equal(game.hostView().result, undefined, 'TV não entrega nada');
+  assert.notEqual(game.round.order[0], imp, 'impostor nunca começa');
+  // Só quem está na vez pode dar pista; não vale dizer a palavra.
+  const first = game.currentId;
+  const notFirst = list.find((p) => p.id !== first).id;
+  assert.equal(game.handle(notFirst, 'clue', { text: 'oi' }), false);
+  assert.ok(game.handle(first, 'clue', { text: `é ${game.round.word.toUpperCase()}` }).error);
+  for (const id of [...game.round.order]) game.handle(id, 'clue', { text: `pista ${id}` });
+  assert.equal(game.phase, 'vote');
+  assert.equal(game.round.clues.length, 3);
+  game.handle(others[0], 'vote', { target: imp });
+  game.handle(others[1], 'vote', { target: imp });
+  game.handle(imp, 'vote', { target: others[0] });
+  assert.equal(game.phase, 'lastchance');
+  assert.equal(game.hostView().caughtId, imp);
+  assert.equal(game.handle(others[0], 'guess', { text: game.round.word }), false);
+  game.handle(imp, 'guess', { text: game.round.word.toUpperCase() });
+  assert.equal(game.phase, 'reveal');
+  assert.equal(game.score(others[0]).score, 500);
+  assert.equal(game.score(imp).score, 600);
+  assert.equal(game.playerView(others[1]).foundIt, true);
+});
+
+test('Impostor: empate na votação deixa o impostor escapar com +1000', () => {
+  const list = players('Ana', 'Beto', 'Caio', 'Duda');
+  const { game } = make(ImpostorGame, list, { rounds: 3 });
+  for (const id of [...game.round.order]) game.skip();
+  assert.equal(game.phase, 'vote');
+  assert.ok(game.round.clues.every((c) => c.text === null));
+  const imp = game.round.impostorId;
+  const [a, b, c] = list.map((p) => p.id).filter((id) => id !== imp);
+  game.handle(a, 'vote', { target: b });
+  game.handle(b, 'vote', { target: imp });
+  game.handle(c, 'vote', { target: a });
+  game.handle(imp, 'vote', { target: c });
+  assert.equal(game.phase, 'reveal');
+  assert.equal(game.round.result.caught, false);
+  assert.equal(game.score(imp).score, 1000);
+  assert.equal(game.score(b).score, 500);
+});

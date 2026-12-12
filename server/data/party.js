@@ -124,3 +124,15 @@ export const QUEM_DISSE = [
   'Qual superpoder você queria ter?',
   'Qual a coisa mais cara que você já perdeu?',
 ];
+
+// Impostor — todos recebem a palavra, menos o impostor (que só vê a categoria e as pistas dos outros)
+export const IMPOSTOR = [
+  { cat: 'Comida', emoji: '🍽️', words: ['pizza', 'feijoada', 'brigadeiro', 'pastel', 'churrasco', 'lasanha', 'pipoca', 'coxinha', 'sorvete', 'pão de queijo', 'macarrão', 'açaí'] },
+  { cat: 'Lugar', emoji: '📍', words: ['praia', 'hospital', 'escola', 'igreja', 'supermercado', 'aeroporto', 'cinema', 'academia', 'padaria', 'farmácia', 'fazenda', 'shopping'] },
+  { cat: 'Bicho', emoji: '🐾', words: ['cachorro', 'gato', 'galinha', 'elefante', 'macaco', 'cobra', 'papagaio', 'tubarão', 'vaca', 'girafa', 'formiga', 'jacaré'] },
+  { cat: 'Profissão', emoji: '👷', words: ['médico', 'professor', 'bombeiro', 'cozinheiro', 'motorista', 'dentista', 'policial', 'cabeleireiro', 'pedreiro', 'jogador de futebol', 'padre', 'palhaço'] },
+  { cat: 'Objeto da casa', emoji: '🏠', words: ['geladeira', 'sofá', 'televisão', 'vassoura', 'chuveiro', 'travesseiro', 'controle remoto', 'panela', 'espelho', 'liquidificador', 'ventilador', 'tapete'] },
+  { cat: 'Festa e data', emoji: '🎉', words: ['Natal', 'Carnaval', 'festa junina', 'aniversário', 'casamento', 'Ano Novo', 'Páscoa', 'formatura', 'chá de bebê', 'Dia das Mães'] },
+  { cat: 'Esporte', emoji: '⚽', words: ['futebol', 'vôlei', 'natação', 'basquete', 'tênis', 'boxe', 'corrida', 'ciclismo', 'surfe', 'judô'] },
+  { cat: 'Coisa de viagem', emoji: '🧳', words: ['mala', 'passaporte', 'hotel', 'avião', 'protetor solar', 'barraca', 'mapa', 'ônibus', 'cruzeiro', 'piscina'] },
+];

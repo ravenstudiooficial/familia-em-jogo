@@ -105,6 +105,11 @@ export function memeFor(g, player) {
   if (g.id === 'quemdisse' && g.result && !g.result.guesses.some((x) => x.correct) && g.result.guesses.length && chance(0.6)) {
     showMeme(`${name(g.result.author)} depois de enganar a família inteira:`, { who: name(g.result.author) });
   }
+  if (g.id === 'impostor' && g.result) {
+    const imp = name(g.result.impostorId);
+    if (!g.result.caught) showMeme(`${imp} enganando a família inteira:`, { force: true, who: imp });
+    else if (chance(0.5)) showMeme(`${imp} quando percebeu que foi descoberto:`, { who: imp });
+  }
   if (g.id === 'reflexo' && g.result?.early?.length) {
     showMeme(`${name(g.result.early[0])} queimando a largada:`, { force: true, who: name(g.result.early[0]) });
   }

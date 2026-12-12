@@ -289,8 +289,91 @@ function quemDisseScreen(g, ctx) {
     </section>`;
 }
 
+// ---------- Quem é o Impostor? ----------
+const impostorHead = (g, timer = true) => head(g, roundOf(g), `${esc(g.catEmoji)} Categoria: <b>${esc(g.cat)}</b>`, timer);
+
+// Lista de pistas na ordem de fala: quem já falou, quem está pensando e quem ainda vai falar.
+function clueList(g, ctx, highlightId = null) {
+  const said = new Map(g.clues.map((c) => [c.id, c]));
+  return g.order.map((id) => {
+    const p = ctx.player(id);
+    const c = said.get(id);
+    const now = id === g.currentId;
+    const text = c ? (c.text ? esc(c.text) : '⏰ passou') : now ? 'pensando…' : '·';
+    const cls = [c ? (c.text ? 'done' : 'timeout') : '', now ? 'now' : '', id === highlightId ? 'imp' : ''].join(' ');
+    return `<div class="clue ${cls}">${av(p)}<span class="cn">${esc(p?.name ?? '?')}</span><span class="ct">${text}</span></div>`;
+  }).join('');
+}
+
+function impostorClue(g, ctx) {
+  const p = ctx.player(g.currentId);
+  return `
+    <section class="q">
+      ${impostorHead(g)}
+      <h1 class="q-text small">Vez de ${esc(p?.avatar)} <em class="hl">${esc(p?.name)}</em> dar uma pista</h1>
+      <p class="lead-tv">Uma palavra que lembre a palavra secreta, sem entregar demais. O impostor está ouvindo 🕵️</p>
+      <div class="clue-list" id="clues">${clueList(g, ctx)}</div>
+    </section>`;
+}
+
+function impostorVote(g, ctx) {
+  return `
+    <section class="q">
+      ${impostorHead(g)}
+      <h1 class="q-text small">Quem é o impostor? Vote no celular! 🕵️</h1>
+      <div class="clue-list">${clueList(g, ctx)}</div>
+      <div class="answered" id="progress"></div>
+    </section>`;
+}
+
+function impostorLastChance(g, ctx) {
+  const p = ctx.player(g.caughtId);
+  return `
+    <section class="q">
+      ${impostorHead(g)}
+      <div class="verdict-line rise">Pegamos! ${esc(p?.avatar)} <b>${esc(p?.name)}</b> era o impostor 😱</div>
+      <h1 class="q-text small">Última chance: se adivinhar a palavra secreta, ainda leva +600!</h1>
+      <div class="clue-list">${clueList(g, ctx, g.caughtId)}</div>
+    </section>`;
+}
+
+function impostorReveal(g, ctx) {
+  const r = g.result;
+  const p = ctx.player(r.impostorId);
+  const found = r.tally.find((t) => t.id === r.impostorId)?.voters.map((id) => ctx.player(id)).filter(Boolean) || [];
+  const verdict = r.caught
+    ? `Pegaram ${esc(p?.avatar)} <b>${esc(p?.name)}</b>! 🎯`
+    : `${esc(p?.avatar)} <b>${esc(p?.name)}</b> era o impostor e escapou! 😈`;
+  const guess = r.caught && r.guess != null
+    ? `<p class="lead-tv">Chute do impostor: <b>${esc(r.guess)}</b> ${r.guessedRight ? '✅ acertou!' : '❌'}</p>`
+    : '';
+  return `
+    <section class="q">
+      ${impostorHead(g, false)}
+      <p class="eyebrow">A palavra secreta era</p>
+      <div class="big-answer pop">${esc(r.word)}</div>
+      <div class="verdict-line rise">${verdict}</div>
+      ${guess}
+      <p class="lead-tv">${found.length ? `Votaram certo: ${found.map((x) => `${esc(x.avatar)} ${esc(x.name)}`).join(', ')}` : 'Ninguém desconfiou! 🙈'}</p>
+      <div class="clue-list">${clueList(g, ctx, r.impostorId)}</div>
+    </section>`;
+}
+
 // Registro: fases de cada jogo e atualização ao vivo.
 export const TV_GAMES = {
+  impostor: {
+    phases: { clue: impostorClue, vote: impostorVote, lastchance: impostorLastChance, reveal: impostorReveal },
+    update: (g, ctx) => {
+      if (g.phase === 'vote') progress(ctx, g.votedIds, 'Votaram');
+      if (g.phase === 'clue') {
+        const el = document.getElementById('clues');
+        if (el) el.innerHTML = clueList(g, ctx);
+        const title = document.querySelector('.q-text.small');
+        const p = ctx.player(g.currentId);
+        if (title && p) title.innerHTML = `Vez de ${esc(p.avatar)} <em class="hl">${esc(p.name)}</em> dar uma pista`;
+      }
+    },
+  },
   foto: {
     phases: { vote: fotoScreen, reveal: fotoScreen },
     update: (g, ctx) => g.phase === 'vote' && progress(ctx, g.answeredIds, 'Responderam'),

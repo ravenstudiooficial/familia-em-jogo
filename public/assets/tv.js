@@ -139,7 +139,7 @@ function renderWelcome(notice) {
       <div class="steps">
         <div class="step rise" style="--c: var(--A)"><b>1</b>Abra a sala e espelhe esta tela na TV</div>
         <div class="step rise" style="--c: var(--B); animation-delay: .1s"><b>2</b>Todo mundo lê o QR code ou digita o código</div>
-        <div class="step rise" style="--c: var(--C); animation-delay: .2s"><b>3</b>Escolham um dos 6 jogos e divirtam-se</div>
+        <div class="step rise" style="--c: var(--C); animation-delay: .2s"><b>3</b>Escolham um dos 9 jogos e divirtam-se</div>
       </div>
     </section>`;
   $('#btnCreate').onclick = createRoom;

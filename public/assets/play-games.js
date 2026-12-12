@@ -459,4 +459,80 @@ const quemdisse = {
   },
 };
 
-export const PHONE_GAMES = { quiz, provavel, chute, mentira, rabisco, reflexo, foto, quemdisse };
+// ---------- Quem é o Impostor? ----------
+const secretCard = (g) => (g.isImpostor
+  ? `<div class="secret-card imp"><span class="sc-label">🕵️ Você é o IMPOSTOR!</span><b>${esc(g.catEmoji)} ${esc(g.cat)}</b><small>Você não sabe a palavra. Preste atenção nas pistas e finja que sabe 😏</small></div>`
+  : `<div class="secret-card"><span class="sc-label">Palavra secreta · ${esc(g.catEmoji)} ${esc(g.cat)}</span><b>${esc(g.word)}</b><small>Não mostre para ninguém!</small></div>`);
+const phoneClues = (g) => (g.clues.length
+  ? `<ul class="clues-phone">${g.clues.map((c) => `<li><span>${esc(c.name)}</span><b>${c.text ? esc(c.text) : '⏰'}</b></li>`).join('')}</ul>`
+  : '');
+
+const impostor = {
+  subkey: (g) => (g.phase === 'clue' ? `${g.clues.length}:${g.myTurn ? 'me' : ''}` : g.phase === 'vote' && g.myVote ? 'voted' : ''),
+  phases: {
+    clue(g, api) {
+      if (g.myTurn) {
+        vibrate([60, 40, 60]);
+        api.app.innerHTML = `${head(g)}${secretCard(g)}
+          <p class="qtext small">Sua vez! Dê <span class="hl">uma pista</span></p>
+          ${formHtml('clueForm', { placeholder: 'Sua pista (1 palavra)', max: 24, button: 'Dar pista 🕵️' })}
+          ${phoneClues(g)}`;
+        textForm(api, { id: 'clueForm', send: (text) => api.send('clue', { text }) });
+        return;
+      }
+      api.app.innerHTML = `${head(g)}${secretCard(g)}
+        <p class="unit">Vez de <b>${esc(g.currentName ?? '…')}</b> dar a pista. Olhe a TV 📺</p>
+        ${phoneClues(g)}`;
+    },
+    vote(g, api) {
+      if (g.myVote) {
+        const p = g.choices.find((c) => c.id === g.myVote);
+        api.app.innerHTML = `${head(g)}${waitScreen('Voto enviado ✓', 'Espera a família votar… 🤫', `<div class="me-avatar small">${esc(p?.avatar)}</div><p class="lead">${esc(p?.name)}</p>`)}`;
+        return;
+      }
+      api.app.innerHTML = `${head(g)}
+        <p class="qtext">${g.isImpostor ? 'Disfarce! Vote em alguém 😇' : 'Quem é o <span class="hl">impostor</span>?'}</p>
+        ${phoneClues(g)}
+        <div class="people">
+          ${g.choices.map((c) => `<button class="person" data-target="${esc(c.id)}"><span class="avatar">${esc(c.avatar)}</span><span>${esc(c.name)}</span></button>`).join('')}
+        </div>`;
+      api.app.querySelectorAll('[data-target]').forEach((b) => {
+        b.onclick = () => { vibrate(30); api.send('vote', { target: b.dataset.target }); };
+      });
+    },
+    lastchance(g, api) {
+      if (g.isImpostor) {
+        vibrate(200);
+        api.app.innerHTML = `${head(g)}
+          <div class="center"><div class="verdict pop">🫣</div><h1>Te pegaram!</h1>
+          <p>Última chance: adivinhe a palavra secreta (${esc(g.catEmoji)} ${esc(g.cat)}) e ganhe +600</p></div>
+          ${formHtml('guessForm', { placeholder: 'Qual era a palavra?', max: 30, button: 'Chutar 🎯' })}
+          ${phoneClues(g)}`;
+        textForm(api, { id: 'guessForm', send: (text) => api.send('guess', { text }) });
+        return;
+      }
+      api.app.innerHTML = `${head(g)}${waitScreen('Pegamos! 🎯', `${esc(g.impostor?.avatar)} ${esc(g.impostor?.name)} está tentando adivinhar a palavra…`)}`;
+    },
+    reveal(g, api) {
+      const who = g.impostor ? `${esc(g.impostor.avatar)} ${esc(g.impostor.name)}` : '?';
+      const word = `<p class="right-answer">Palavra: ${esc(g.word)}</p>`;
+      if (g.isImpostor) {
+        resultScreen(api, g, {
+          good: !g.caught || g.guessedRight,
+          emoji: !g.caught ? '😈' : g.guessedRight ? '😅' : '🫣',
+          title: !g.caught ? 'Escapou! Ninguém te pegou' : g.guessedRight ? 'Pego, mas acertou a palavra!' : 'Te pegaram!',
+          lines: [word],
+        });
+        return;
+      }
+      resultScreen(api, g, {
+        good: g.foundIt,
+        emoji: g.foundIt ? '🕵️' : '🙃',
+        title: g.foundIt ? 'Achou o impostor!' : 'Não era esse…',
+        lines: [`<p class="right-answer">O impostor era ${who}</p>`, g.caught ? '' : '<p class="pill">O impostor escapou 😈</p>'],
+      });
+    },
+  },
+};
+
+export const PHONE_GAMES = { quiz, provavel, chute, mentira, rabisco, reflexo, foto, quemdisse, impostor };

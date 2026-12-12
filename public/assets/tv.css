@@ -166,7 +166,7 @@ body { overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); } }
 
 /* ---------- Seletor de jogos ---------- */
-.picker { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.6rem; }
+.picker { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0.6rem; }
 .pick {
   display: flex; flex-direction: column; align-items: flex-start; gap: 0.35rem; text-align: left;
   background: var(--ink-2); border: 3px solid transparent; border-radius: 16px; padding: 0.8rem 0.9rem;
@@ -314,3 +314,14 @@ body { overflow: hidden; display: flex; flex-direction: column; height: 100vh; }
 .meme-card { display: flex; flex-direction: column; gap: 0.4rem; }
 .who-input { font: inherit; font-weight: 700; font-size: 0.95rem; padding: 0.4rem 0.6rem; border-radius: 10px; border: 2px solid var(--line); background: var(--ink); color: var(--paper); width: 100%; }
 .who-input.saved { border-color: var(--good); }
+
+/* ---------- Quem é o Impostor? ---------- */
+.clue-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(21rem, 1fr)); gap: 0.7rem; margin-top: 1.2rem; }
+.clue { display: flex; align-items: center; gap: 0.7rem; background: var(--ink-2); border: 3px solid transparent; border-radius: 14px; padding: 0.6rem 0.9rem; min-width: 0; }
+.clue .cn { font-weight: 700; color: var(--muted); font-size: 1.1rem; white-space: nowrap; }
+.clue .ct { margin-left: auto; font-family: var(--display); font-weight: 800; font-size: 1.7rem; color: var(--muted); overflow-wrap: anywhere; text-align: right; }
+.clue.done .ct { color: var(--paper); }
+.clue.timeout .ct { font-size: 1.2rem; font-style: italic; }
+.clue.now { border-color: var(--B); }
+.clue.now .ct { font-size: 1.2rem; color: var(--B); }
+.clue.imp { border-color: var(--A); background: var(--ink-3); }

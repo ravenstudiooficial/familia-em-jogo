@@ -6,6 +6,7 @@ import { RabiscoGame } from './rabisco.js';
 import { ReflexoGame } from './reflexo.js';
 import { FotoGame } from './foto.js';
 import { QuemDisseGame } from './quemdisse.js';
+import { ImpostorGame } from './impostor.js';
 import { THEMES } from '../data/questions.js';
 
 const seg = (key, label, values, suffix = '', def) => ({
@@ -55,6 +56,11 @@ export const CATALOG = [
     options: [seg('rounds', 'Perguntas', [2, 3, 4], '', 3), seg('writeSeconds', 'Tempo p/ responder', [45, 60, 90], 's', 60)],
   },
   {
+    id: 'impostor', name: 'Quem é o Impostor?', emoji: '🕵️', color: 'A', minPlayers: 3,
+    tagline: 'Todos sabem a palavra secreta, menos um. Deem pistas e descubram o impostor!',
+    options: [seg('rounds', 'Rodadas', [3, 5, 7], '', 5), seg('seconds', 'Tempo por pista', [15, 20, 30], 's', 20)],
+  },
+  {
     id: 'reflexo', name: 'Reflexo', emoji: '🟢', color: 'C', minPlayers: 1,
     tagline: 'Toque assim que a tela ficar verde. Tocou antes? Queimou!',
     options: [seg('rounds', 'Rodadas', [5, 8, 10], '', 5)],
@@ -70,4 +76,5 @@ export const GAME_FACTORIES = {
   reflexo: ReflexoGame,
   foto: FotoGame,
   quemdisse: QuemDisseGame,
+  impostor: ImpostorGame,
 };
